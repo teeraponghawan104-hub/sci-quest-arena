@@ -166,6 +166,7 @@
   const seenFeedIds = new Set();
   let initialLoad = true;
   let lastPodiumShown = false;
+  let podiumDismissedLocal = false;
   let bannerTimer = null;
   let simTimer = null;
 
@@ -1021,15 +1022,21 @@
       if (room.teamMode) {
         const tRank = Game.teamRanking(room);
         const champ = tRank[0];
-        const champMembers = (champ.memberList || []).slice(0, 5).map(m => esc(safeName(m.name))).join(' • ');
-        teamSumEl.classList.remove('hidden');
-        teamSumEl.innerHTML = `
+        if (!champ || champ.members <= 0) {
+          teamSumEl.classList.add('hidden');
+        } else {
+          const champMembers = (champ.memberList || []).slice(0, 5).map(m => esc(safeName(m.name))).join(' • ');
+          const champHeadline = champ.score > 0
+            ? 'TEAM BATTLE CHAMPION • ทีมแชมป์จาก 25 ทีม!'
+            : 'TEAM SUMMARY • สรุปผลทีมที่เข้าร่วม';
+          teamSumEl.classList.remove('hidden');
+          teamSumEl.innerHTML = `
           <div class="rounded-[10px] p-4 border-4 border-[#fde047] shadow-2xl text-white text-left space-y-3" style="background:linear-gradient(135deg,${champ.color} 0%,${champ.dark} 100%)">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2.5 min-w-0">
                 ${heroIconHtml('trophy', 40, 'crown-float')}
                 <div class="min-w-0">
-                  <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#fde047]">TEAM BATTLE CHAMPION • ทีมแชมป์จาก 25 ทีม!</div>
+                  <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#fde047]">${champHeadline}</div>
                   <div class="font-display text-2xl sm:text-3xl font-black leading-tight truncate">${champ.shape} ${esc(champ.full)}</div>
                   ${champMembers ? `<div class="text-[11px] font-bold text-white/85 truncate mt-0.5">${champMembers}</div>` : ''}
                 </div>
@@ -1055,7 +1062,8 @@
               </button>
             </div>
           </div>`;
-        $('podiumAllTeamsBtn')?.addEventListener('click', openAllTeamsModal);
+          $('podiumAllTeamsBtn')?.addEventListener('click', openAllTeamsModal);
+        }
       } else {
         teamSumEl.classList.add('hidden');
       }
@@ -1750,8 +1758,9 @@
     if (modTargetPid) refreshModModal();
     if (room.status === 'ended') {
       stopSim();
-      showPodium(room);
+      if (!podiumDismissedLocal) showPodium(room);
     } else {
+      podiumDismissedLocal = false;
       lastPodiumShown = false;
       el.podiumOverlay.classList.add('hidden');
       if (room.status === 'paused') {
@@ -2109,12 +2118,18 @@
     });
   });
 
-    el.podiumBtn.addEventListener('click', async () => {
+  el.podiumBtn.addEventListener('click', async () => {
     SFX.drum();
+    podiumDismissedLocal = false;
+    if (Sync.room && Sync.room.status === 'ended') {
+      showPodium(Sync.room);
+      return;
+    }
     await Sync.transact(room => {
       if (!room) return;
       room.status = 'ended';
       room.endedAt = Date.now();
+      room.timerRunning = false;
       room.bonus = null;
       room.boss = null;
       room.feverId = '';
@@ -2124,14 +2139,11 @@
     });
   });
 
-  $('resumeFromPodiumBtn').addEventListener('click', async () => {
+  $('resumeFromPodiumBtn').addEventListener('click', () => {
     SFX.click();
-    await Sync.transact(room => {
-      if (!room) return;
-      room.status = 'playing';
-      room.hostUpdatedAt = Date.now();
-      return room;
-    });
+    podiumDismissedLocal = true;
+    el.podiumOverlay.classList.add('hidden');
+    toast('ซ่อนหน้าโพเดียมชั่วคราว — กดปุ่ม "จบเกม / โพเดียม" เพื่อเปิดดูอีกครั้ง', 'info', 2800);
   });
 
   async function clearRoomForNewGame(silent = false) {
@@ -2185,6 +2197,7 @@
     $('modModal')?.classList.add('hidden');
     $('allTeamsModal')?.classList.add('hidden');
     $('debriefModal')?.classList.add('hidden');
+    podiumDismissedLocal = false;
     lastPodiumShown = false;
     el.podiumOverlay.classList.add('hidden');
     if (!silent) toast(`${uiIconHtml('refresh', 16)}<span>เริ่มเกมใหม่และล้างข้อมูลเดิมเรียบร้อยแล้ว</span>`, 'success');
@@ -2204,8 +2217,25 @@
   $('podiumNewPinBtn').addEventListener('click', createNewPinRoom);
   el.resetBtn.addEventListener('click', () => clearRoomForNewGame(false));
 
-  // กดปุ่มลัด F เพื่อเข้า/ออกโหมดเต็มจอ
+  // กดปุ่มลัด F เพื่อเข้า/ออกโหมดเต็มจอ และ Escape เพื่อปิด Modal / Popover
   document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      closeHostPopovers();
+      el.qrModal?.classList.add('hidden');
+      el.bonusModal?.classList.add('hidden');
+      bossModal?.classList.add('hidden');
+      chaosModal?.classList.add('hidden');
+      $('allRanksModal')?.classList.add('hidden');
+      $('allTeamsModal')?.classList.add('hidden');
+      $('modModal')?.classList.add('hidden');
+      $('debriefModal')?.classList.add('hidden');
+      $('audioMixerModal')?.classList.add('hidden');
+      allRanksOpen = false;
+      allTeamsOpen = false;
+      debriefOpen = false;
+      modTargetPid = null;
+      return;
+    }
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     if (e.key === 'f' || e.key === 'F') {

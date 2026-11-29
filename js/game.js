@@ -221,7 +221,7 @@ const Game = (() => {
       list.forEach(p => {
         const it = ITEM_KEYS[rand(ITEM_KEYS.length)];
         p.items[it] = (p.items[it] || 0) + 1;
-        touch(p, true);
+        touch(p, false);
       });
       Sync.pushFeed(room, { type: 'giftAll' });
       return list.length;
@@ -254,7 +254,7 @@ const Game = (() => {
         p.score += 150;
         const it = atkPool[rand(atkPool.length)];
         p.items[it] = (p.items[it] || 0) + 1;
-        touch(p, true);
+        touch(p, false);
       });
       room.hostUpdatedAt = Date.now();
       Sync.pushFeed(room, { type: 'underdog', count: targets.length });
@@ -274,13 +274,13 @@ const Game = (() => {
       top.forEach(p => {
         if ((p.items.shield || 0) > 0) {
           p.items.shield--;
-          touch(p, true);
+          touch(p, false);
           blockedCount++;
           Sync.pushFeed(room, { type: 'block', a: 'พายุครู', b: p.name, kind: 'freeze' });
         } else {
           p.frozen = true;
           p.frozenBy = 'พายุแช่แข็งจ่าฝูง';
-          touch(p, true);
+          touch(p, false);
           frozenCount++;
         }
       });
@@ -446,7 +446,7 @@ const Game = (() => {
         p.score += coopReward + extra;
         const gift = ITEM_KEYS[rand(ITEM_KEYS.length)];
         p.items[gift] = (p.items[gift] || 0) + 1;
-        touch(p, true);
+        touch(p, false);
       });
       room.hostUpdatedAt = Math.max((room.hostUpdatedAt || 0) + 1, Date.now());
       const top = sorted[0];
@@ -474,7 +474,7 @@ const Game = (() => {
         const p = room.players[entry.id];
         if (!p) return;
         p.score += 50;
-        touch(p, true);
+        touch(p, false);
       });
       room.hostUpdatedAt = Math.max((room.hostUpdatedAt || 0) + 1, Date.now());
       Sync.pushFeed(room, { type: 'bossFail', bossKey: b.key, count: sorted.length });
@@ -526,7 +526,7 @@ const Game = (() => {
       targets.forEach(p => {
         if ((p.items.shield || 0) > 0) {
           p.items.shield--;
-          touch(p, true);
+          touch(p, false);
           blockedPlayers.push(p);
           Sync.pushFeed(room, { type: 'block', a: meta.name, b: p.name, kind });
           return;
@@ -546,7 +546,7 @@ const Game = (() => {
           p.frozen = true;
           p.frozenBy = meta.name;
         }
-        touch(p, true);
+        touch(p, false);
         hitPlayers.push(p);
       });
 

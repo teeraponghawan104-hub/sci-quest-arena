@@ -92,17 +92,20 @@ const SFX = (() => {
     if (muted || !bgmOn || volume <= 0 || bgmVolume <= 0 || bgmMode === 'none') return;
     autoplayBlocked = true;
     if (!document.body || document.getElementById('audioUnlockHint')) return;
+    const wrap = document.createElement('div');
+    wrap.id = 'audioUnlockHint';
+    wrap.className = 'fixed top-3 inset-x-0 z-[245] flex justify-center pointer-events-none px-3';
     const box = document.createElement('button');
-    box.id = 'audioUnlockHint';
     box.type = 'button';
-    box.className = 'pop-in btn-3d k-btn-yellow fixed top-3 left-1/2 -translate-x-1/2 z-[245] px-4 py-2 text-xs sm:text-sm flex items-center gap-2 border-2 border-white whitespace-nowrap';
+    box.className = 'pop-in pointer-events-auto btn-3d k-btn-yellow px-4 py-2 text-xs sm:text-sm flex items-center gap-2 border-2 border-white whitespace-nowrap shadow-lg';
     const ico = window.SQA_ART ? SQA_ART.uiSvg('music', 15) : '';
     box.innerHTML = `<span class="w-6 h-6 rounded-full bg-[#241f35] text-[#ffa602] grid place-items-center shrink-0 wiggle">${ico}</span><span>แตะเพื่อเปิดเพลงประกอบ</span>`;
     box.addEventListener('click', () => {
       SFX.unlock();
       hideUnlockHint();
     });
-    document.body.appendChild(box);
+    wrap.appendChild(box);
+    document.body.appendChild(wrap);
   }
 
   function ac() {
@@ -288,14 +291,18 @@ const SFX = (() => {
   /* ---------------- เสียงพากย์ธรรมชาติ (Neural Thai Voice MP3) ---------------- */
   function showMcBubble(text) {
     let box = document.getElementById('mcAnnouncerBox');
+    const hasDock = !!document.getElementById('itemDock');
+    const cssPos = hasDock
+      ? 'position:fixed;bottom:68px;right:12px;z-index:175;max-width:min(92vw,360px);pointer-events:none;'
+      : 'position:fixed;bottom:16px;right:16px;z-index:175;max-width:min(90vw,390px);pointer-events:none;';
     if (!box) {
       box = document.createElement('div');
       box.id = 'mcAnnouncerBox';
-      box.style.cssText = 'position:fixed;bottom:14px;right:14px;z-index:240;max-width:min(90vw,390px);pointer-events:none;';
       document.body.appendChild(box);
     }
+    box.style.cssText = cssPos;
     const cleanText = String(text || '')
-      .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\u200D]+/gu, '')
+      .replace(/[\u{1F000}-\u{1FAFF}\u{2300}-\u{27BF}\uFE0F\u200D]+/gu, '')
       .replace(/\s{2,}/g, ' ')
       .trim();
     const safeText = typeof esc === 'function'
@@ -363,7 +370,7 @@ const SFX = (() => {
         break;
       case 'pause':
         playSfx('pop', 0.8);
-        playVoClip('pause.mp3', '⏸️ พักก่อนคุณน้า! ครูสั่งเบรกเกมชั่วคราว วางมือถือแล้วฟังครูก่อนเด้อ!', true);
+        playVoClip('pause.mp3', 'พักก่อนคุณน้า! ครูสั่งเบรกเกมชั่วคราว วางมือถือแล้วฟังครูก่อนเด้อ!', true);
         break;
       case 'bonus':
         playSfx('bonus', 0.95);

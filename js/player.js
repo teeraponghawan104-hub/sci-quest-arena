@@ -448,6 +448,8 @@
   let lastReactAt = 0;
   let prevHostRev = null;
   let prevItemTotal = null;
+  const seenPlayerFeedIds = new Set();
+  let playerFeedInit = false;
 
   function sendQuickReaction(kind) {
     const now = Date.now();
@@ -486,7 +488,7 @@
     SFX.pop();
     const counts = Game.teamCounts(Sync.room);
     toast(`ย้ายเข้า ${TEAMS[tKey].name} (${counts[tKey] || 1}/${Game.MAX_TEAM_SIZE || 5} คน) เรียบร้อย!`, 'success', 1800);
-    renderPlayerTeamModal();
+    $('playerTeamModal')?.classList.add('hidden');
   }
 
   function renderTeamSelectorButtons(room, me) {
@@ -754,6 +756,8 @@
     prevShields = null;
     prevHostRev = null;
     prevItemTotal = null;
+    seenPlayerFeedIds.clear();
+    playerFeedInit = false;
     prevZappedAt = 0;
     prevTeam = '';
     wasFrozen = false;
@@ -803,6 +807,8 @@
     try {
       const u = new URL(location.href);
       u.searchParams.set('room', code);
+      u.searchParams.delete('card');
+      u.searchParams.delete('openExternalBrowser');
       if (bIdx > 0) u.searchParams.set('b', String(bIdx));
       history.replaceState(null, '', u.pathname + u.search);
     } catch (e) {}
@@ -1628,46 +1634,53 @@
     el.targetModalDesc.textContent = `${ITEMS[kind].desc} (แสดง Top 25 หรือพิมพ์ค้นหาชื่อจาก ${others.length} คน)`;
     if (el.targetSearchInput) el.targetSearchInput.value = '';
 
+    let attackSending = false;
     const executeAttack = async tid => {
-      const curRoom = Sync.room;
-      const targetName = (curRoom && curRoom.players[tid] && curRoom.players[tid].name) || 'เพื่อน';
-      el.targetModal.classList.add('hidden');
-      let res = null;
-      await Sync.transact(r => { res = Game.applyAttack(r, myId, tid, kind); return r; });
-      if (!res) return;
-      if (res.result === 'sameTeam') {
-        SFX.wrong();
-        toast('ห้ามโจมตีเพื่อนร่วมทีมเดียวกัน! (ไอเทมไม่ถูกใช้)', 'warn');
-        return;
-      }
-      if (res.result === 'blocked') {
-        SFX.block();
-        SFX.announce('block', { a: me.name, b: targetName });
-        toast(`${itemIconHtml('shield', 18)}<span>เพื่อนมีโล่ป้องกัน! การโจมตีถูกสกัดไว้ได้</span>`, 'warn');
-      } else if (res.result === 'steal') {
-        SFX.whoosh();
-        SFX.announce('steal', { a: me.name, b: targetName, pts: res.amt });
-        toast(`${itemIconHtml('steal', 18)}<span>ขโมยมาได้ +${res.amt} แต้ม!</span>`, 'success');
-      } else if (res.result === 'zap') {
-        SFX.zap();
-        SFX.announce('zap', { a: me.name, b: targetName, pts: res.amt });
-        toast(`${itemIconHtml('zap', 18)}<span>สายฟ้าฟาด! ลดแต้มเพื่อน -${res.amt} และเราได้ +${res.bonus} แต้ม!</span>`, 'success');
-      } else if (res.result === 'blind') {
-        SFX.splat();
-        SFX.announce('blind', { a: me.name, b: targetName });
-        toast(`${itemIconHtml('blind', 18)}<span>ปาระเบิดหมอกควันบังจอ ${esc(targetName)} แล้ว!</span>`, 'info');
-      } else if (res.result === 'flip') {
-        SFX.dizzy();
-        SFX.announce('flip', { a: me.name, b: targetName });
-        toast(`${itemIconHtml('flip', 18)}<span>ส่งไวรัสจอตีลังกา 180° ใส่ ${esc(targetName)} แล้ว!</span>`, 'warn');
-      } else if (res.result === 'selfie') {
-        SFX.shutter();
-        SFX.announce('selfie', { a: me.name, b: targetName });
-        toast(`${itemIconHtml('selfie', 18)}<span>สั่งให้ ${esc(targetName)} ถ่ายรูปหน้าตลกส่งขึ้นจอใหญ่ครูแล้ว!</span>`, 'info', 3200);
-      } else {
-        SFX.whoosh();
-        SFX.announce('freeze', { a: me.name, b: targetName });
-        toast(`${itemIconHtml('freeze', 18)}<span>ส่งพายุน้ำแข็งแช่แข็งหน้าจอ ${esc(targetName)} แล้ว!</span>`, 'ice');
+      if (attackSending) return;
+      attackSending = true;
+      try {
+        const curRoom = Sync.room;
+        const targetName = (curRoom && curRoom.players[tid] && curRoom.players[tid].name) || 'เพื่อน';
+        el.targetModal.classList.add('hidden');
+        let res = null;
+        await Sync.transact(r => { res = Game.applyAttack(r, myId, tid, kind); return r; });
+        if (!res) return;
+        if (res.result === 'sameTeam') {
+          SFX.wrong();
+          toast('ห้ามโจมตีเพื่อนร่วมทีมเดียวกัน! (ไอเทมไม่ถูกใช้)', 'warn');
+          return;
+        }
+        if (res.result === 'blocked') {
+          SFX.block();
+          SFX.announce('block', { a: me.name, b: targetName });
+          toast(`${itemIconHtml('shield', 18)}<span>เพื่อนมีโล่ป้องกัน! การโจมตีถูกสกัดไว้ได้</span>`, 'warn');
+        } else if (res.result === 'steal') {
+          SFX.whoosh();
+          SFX.announce('steal', { a: me.name, b: targetName, pts: res.amt });
+          toast(`${itemIconHtml('steal', 18)}<span>ขโมยมาได้ +${res.amt} แต้ม!</span>`, 'success');
+        } else if (res.result === 'zap') {
+          SFX.zap();
+          SFX.announce('zap', { a: me.name, b: targetName, pts: res.amt });
+          toast(`${itemIconHtml('zap', 18)}<span>สายฟ้าฟาด! ลดแต้มเพื่อน -${res.amt} และเราได้ +${res.bonus} แต้ม!</span>`, 'success');
+        } else if (res.result === 'blind') {
+          SFX.splat();
+          SFX.announce('blind', { a: me.name, b: targetName });
+          toast(`${itemIconHtml('blind', 18)}<span>ปาระเบิดหมอกควันบังจอ ${esc(targetName)} แล้ว!</span>`, 'info');
+        } else if (res.result === 'flip') {
+          SFX.dizzy();
+          SFX.announce('flip', { a: me.name, b: targetName });
+          toast(`${itemIconHtml('flip', 18)}<span>ส่งไวรัสจอตีลังกา 180° ใส่ ${esc(targetName)} แล้ว!</span>`, 'warn');
+        } else if (res.result === 'selfie') {
+          SFX.shutter();
+          SFX.announce('selfie', { a: me.name, b: targetName });
+          toast(`${itemIconHtml('selfie', 18)}<span>สั่งให้ ${esc(targetName)} ถ่ายรูปหน้าตลกส่งขึ้นจอใหญ่ครูแล้ว!</span>`, 'info', 3200);
+        } else {
+          SFX.whoosh();
+          SFX.announce('freeze', { a: me.name, b: targetName });
+          toast(`${itemIconHtml('freeze', 18)}<span>ส่งพายุน้ำแข็งแช่แข็งหน้าจอ ${esc(targetName)} แล้ว!</span>`, 'ice');
+        }
+      } finally {
+        attackSending = false;
       }
     };
 
@@ -1678,7 +1691,7 @@
       el.targetList.innerHTML = shown.map((t, idx) => `
         <button data-target="${t.id}" class="w-full p-2.5 rounded-[6px] bg-neutral-100 hover:bg-neutral-200 border-2 border-neutral-300 hover:border-[#333] transition flex items-center justify-between gap-2 text-left">
           <div class="flex items-center gap-2.5 min-w-0">
-            ${avatarHtml(t.avatar, 38)}
+            ${avatarHtml(t.avatar, 38, '', t.photoBlocked ? '' : t.id)}
             <div class="min-w-0">
               <div class="font-display font-extrabold text-[#333] truncate inline-flex items-center gap-1">${!q && idx === 0 ? uiIconHtml('crownMini', 14, 'text-[#d89e00]') : ''}<span>${esc(t.name)}</span>${room.teamMode && t.team ? teamBadgeHtml(t.team, true) : ''}</div>
               <div class="text-xs font-bold text-neutral-500 inline-flex items-center gap-1">${t.score.toLocaleString()} แต้ม ${t.frozen ? itemIconHtml('freeze', 14) : ''} ${t.blinded ? itemIconHtml('blind', 14) : ''} ${t.flipped ? itemIconHtml('flip', 14) : ''}</div>
@@ -2509,15 +2522,30 @@
     if (prevShields !== null && curShields < prevShields) {
       SFX.block();
       toast(`${itemIconHtml('shield', 18)}<span>โล่ป้องกันช่วยสกัดการโจมตีไว้ได้!</span>`, 'info', 3200);
-    } else if (prevHostRev !== null && curHostRev > prevHostRev && !me.frozen && !me.selfieLocked) {
-      if (prevScore !== null && me.score >= prevScore + 150 && curItemTotal > (prevItemTotal ?? curItemTotal)) {
-        SFX.item();
-        toast(`${heroIconHtml('rocketBoost', 20)}<span>พลังฮึดท้ายตาราง! รับฟรี +${me.score - prevScore} แต้ม + ไอเทมโจมตี!</span>`, 'success', 3600);
-      } else if (prevItemTotal !== null && curItemTotal > prevItemTotal) {
-        SFX.item();
-        toast(`${heroIconHtml('giftBox', 20)}<span>ฝนไอเทมจากครู! รับไอเทมสุ่มเข้ากระเป๋าแล้ว!</span>`, 'success', 3200);
-      }
     }
+
+    const feedEntries = Object.values(room.feed || {}).sort((a, b) => (a.t || 0) - (b.t || 0));
+    if (!playerFeedInit) {
+      playerFeedInit = true;
+      feedEntries.forEach(fe => { if (fe && fe.id) seenPlayerFeedIds.add(fe.id); });
+    } else {
+      feedEntries.forEach(fe => {
+        if (!fe || !fe.id || seenPlayerFeedIds.has(fe.id)) return;
+        seenPlayerFeedIds.add(fe.id);
+        if (seenPlayerFeedIds.size > 120) {
+          const first = seenPlayerFeedIds.values().next().value;
+          seenPlayerFeedIds.delete(first);
+        }
+        if (fe.type === 'giftAll' && !me.selfieLocked) {
+          SFX.item();
+          toast(`${heroIconHtml('giftBox', 20)}<span>ฝนไอเทมจากครู! รับไอเทมสุ่มเข้ากระเป๋าแล้ว!</span>`, 'success', 3200);
+        } else if (fe.type === 'underdog' && prevScore !== null && me.score >= prevScore + 150 && !me.selfieLocked) {
+          SFX.item();
+          toast(`${heroIconHtml('rocketBoost', 20)}<span>พลังฮึดท้ายตาราง! รับฟรี +${me.score - prevScore} แต้ม + ไอเทมโจมตี!</span>`, 'success', 3600);
+        }
+      });
+    }
+
     prevScore = me.score;
     prevShields = curShields;
     prevHostRev = curHostRev;
@@ -2707,9 +2735,11 @@
       const endTeamBox = room.teamMode ? (() => {
         const tRank = Game.teamRanking(room);
         const champ = tRank[0];
+        if (!champ || champ.members <= 0) return '';
+        const teamTitle = champ.score > 0 ? 'ทีมแชมป์ประจำห้อง!' : 'สรุปทีมที่เข้าร่วม';
         return `<div class="rounded-[6px] p-2.5 text-white text-left mb-2.5 flex items-center justify-between gap-2" style="background:${champ.color}">
           <div>
-            <div class="text-[10px] font-extrabold uppercase opacity-85">ทีมแชมป์ประจำห้อง!</div>
+            <div class="text-[10px] font-extrabold uppercase opacity-85">${teamTitle}</div>
             <div class="font-display font-black text-base">${champ.shape} ${esc(champ.full)}</div>
           </div>
           <div class="font-display font-black text-lg tabular">${champ.score.toLocaleString()}</div>
@@ -2794,6 +2824,14 @@
       }
     }
   }
+
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    $('playerAudioBar')?.classList.add('hidden');
+    $('playerTeamModal')?.classList.add('hidden');
+    el.targetModal?.classList.add('hidden');
+    $('audioMixerModal')?.classList.add('hidden');
+  });
 
   refreshIcons();
   renderLoginTeamPicker();
