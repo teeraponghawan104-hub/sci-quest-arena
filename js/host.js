@@ -111,6 +111,40 @@
   $('bgmBtn')?.addEventListener('click', () => { SFX.click(); SFX.toggleBgm(); syncMute(); });
   $('voiceBtn')?.addEventListener('click', () => { SFX.click(); SFX.toggleVoice(); syncMute(); });
 
+  const closeHostPopovers = () => {
+    $('hostAudioPopover')?.classList.add('hidden');
+    $('hostToolsPopover')?.classList.add('hidden');
+  };
+  $('hostAudioMenuBtn')?.addEventListener('click', e => {
+    e.stopPropagation();
+    SFX.click();
+    const pop = $('hostAudioPopover');
+    const wasHidden = pop && pop.classList.contains('hidden');
+    closeHostPopovers();
+    if (pop && wasHidden) pop.classList.remove('hidden');
+  });
+  $('hostToolsMenuBtn')?.addEventListener('click', e => {
+    e.stopPropagation();
+    SFX.click();
+    const pop = $('hostToolsPopover');
+    const wasHidden = pop && pop.classList.contains('hidden');
+    closeHostPopovers();
+    if (pop && wasHidden) pop.classList.remove('hidden');
+  });
+  $('hostAudioPopover')?.addEventListener('click', e => e.stopPropagation());
+  $('hostToolsPopover')?.addEventListener('click', e => e.stopPropagation());
+  document.addEventListener('click', closeHostPopovers);
+  $('hostModeQuickPill')?.addEventListener('click', e => {
+    e.stopPropagation();
+    if (Sync.room && Sync.room.teamMode) {
+      openAllTeamsModal();
+    } else {
+      const pop = $('hostToolsPopover');
+      closeHostPopovers();
+      pop?.classList.remove('hidden');
+    }
+  });
+
   function copyJoinLink() {
     SFX.click();
     navigator.clipboard?.writeText(joinUrl).then(
@@ -1273,20 +1307,22 @@
     const strip = $('teamScoreStrip');
     const btn = $('teamModeBtn');
     const lbl = $('teamModeLabel');
+    const quickTxt = $('hostModeQuickText');
     const on = !!(room && room.teamMode);
     if (btn && lbl) {
       lbl.textContent = on ? 'โหมด: 25 ทีม (≤5)' : 'โหมด: เดี่ยว';
-      btn.className = `btn-3d ${on ? 'k-btn-yellow' : 'k-btn-dark'} px-3 py-2 text-xs sm:text-sm flex items-center gap-1.5 whitespace-nowrap shrink-0`;
+      btn.className = `btn-3d ${on ? 'k-btn-yellow' : 'k-btn-dark'} w-full px-3 py-2 text-xs flex items-center justify-center gap-1.5 whitespace-nowrap`;
     }
+    if (quickTxt) quickTxt.textContent = on ? '25 ทีม (≤5)' : 'แข่งเดี่ยว';
     if (!strip) return;
-    if (!on) {
+    const totalMembers = Object.keys(room.players || {}).length;
+    if (!on || totalMembers === 0) {
       strip.classList.add('hidden');
       return;
     }
     strip.classList.remove('hidden');
     const tRank = Game.teamRanking(room);
     const activeTeams = tRank.filter(t => t.members > 0).length;
-    const totalMembers = Object.keys(room.players || {}).length;
     const maxScore = Math.max(1, tRank[0] ? tRank[0].score : 1);
     const hasScores = tRank.some(t => t.score > 0);
     const top4Html = tRank.slice(0, 4).map((t, idx) => {
@@ -1294,56 +1330,41 @@
       const isLead = idx === 0 && t.score > 0;
       const topTxt = t.topPlayer ? `MVP: ${esc(safeName(t.topPlayer.name))}` : 'รอสมาชิกเข้าทีม';
       return `
-        <div class="team-strip-card ${isLead ? 'team-leader' : ''} p-3 text-white relative overflow-hidden" style="background:linear-gradient(155deg,${t.color} 0%,${t.dark} 100%)">
+        <div class="team-strip-card ${isLead ? 'team-leader' : ''} px-3 py-2.5 text-white relative overflow-hidden" style="background:linear-gradient(155deg,${t.color} 0%,${t.dark} 100%)">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
               <div class="flex items-center gap-1.5">
                 <span class="px-1.5 py-0.5 rounded-[4px] bg-black/30 font-display font-black text-[11px]">#${idx + 1}</span>
-                <span class="font-display font-black text-base sm:text-lg truncate">${t.shape} ${esc(t.name)}</span>
-                ${isLead ? uiIconHtml('crownMini', 15, 'text-[#fde047] shrink-0') : ''}
+                <span class="font-display font-black text-sm sm:text-base truncate">${t.shape} ${esc(t.name)}</span>
+                ${isLead ? uiIconHtml('crownMini', 14, 'text-[#fde047] shrink-0') : ''}
               </div>
               <div class="text-[11px] font-bold text-white/85 truncate mt-0.5">${t.members}/5 คน • ${topTxt}</div>
             </div>
             <div class="text-right shrink-0">
-              <div class="font-display font-black text-2xl sm:text-3xl leading-none tabular">${t.score.toLocaleString()}</div>
-              <div class="text-[10px] font-bold text-white/75 uppercase">แต้มรวม</div>
+              <div class="font-display font-black text-xl sm:text-2xl leading-none tabular">${t.score.toLocaleString()}</div>
             </div>
           </div>
-          <div class="w-full h-2 rounded-full bg-black/30 overflow-hidden mt-2.5">
+          <div class="w-full h-1.5 rounded-full bg-black/30 overflow-hidden mt-2">
             <div class="h-full rounded-full bg-white/90 transition-all duration-500" style="width:${pct}%"></div>
           </div>
         </div>`;
-    }).join('');
-
-    const byKey = {};
-    tRank.forEach(t => { byKey[t.key] = t; });
-    const matrixHtml = TEAM_KEYS.map(k => {
-      const t = byKey[k];
-      const active = t.members > 0;
-      return `
-        <button type="button" data-open-teams class="rounded-[5px] px-2 py-1.5 text-left transition flex items-center justify-between gap-1 text-white ${active ? 'hover:brightness-110' : 'opacity-45 hover:opacity-80'}" style="background:${t.color};box-shadow:0 2px 0 ${t.dark}">
-          <span class="font-display font-black text-[11px] truncate">${t.shape} ${t.num}</span>
-          <span class="text-[10px] font-extrabold tabular shrink-0">${t.members}/5${t.score > 0 ? ` • ${t.score}` : ''}</span>
-        </button>`;
     }).join('');
 
     strip.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2 flex-wrap">
           <span class="px-2.5 py-1 rounded-[5px] bg-[#ffa602] text-[#1e1b2e] font-display font-black text-xs uppercase inline-flex items-center gap-1.5">
-            ${uiIconHtml('users', 14)}<span>TEAM BATTLE • 25 ทีม (ทีมละไม่เกิน 5 คน)</span>
+            ${uiIconHtml('users', 13)}<span>TOP 4 ทีมนำ</span>
           </span>
-          <span class="text-xs font-extrabold text-white/85">เข้าร่วมแล้ว ${activeTeams}/25 ทีม • รวม ${totalMembers}/125 คน</span>
+          <span class="text-xs font-extrabold text-white/85">เล่นอยู่ ${activeTeams}/25 ทีม • ${totalMembers} คน</span>
         </div>
         <button id="openAllTeamsBtn" type="button" class="btn-3d k-btn-white px-3 py-1.5 text-xs inline-flex items-center gap-1.5 whitespace-nowrap">
-          ${uiIconHtml('search', 13)}<span>ดูครบทั้ง 25 ทีม / สมาชิก</span>
+          ${uiIconHtml('search', 13)}<span>ดูครบ 25 ทีม (${activeTeams} ทีม)</span>
         </button>
       </div>
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">${top4Html}</div>
-      <div class="grid grid-cols-5 gap-1.5">${matrixHtml}</div>`;
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">${top4Html}</div>`;
 
     $('openAllTeamsBtn')?.addEventListener('click', openAllTeamsModal);
-    strip.querySelectorAll('[data-open-teams]').forEach(b => b.addEventListener('click', openAllTeamsModal));
     if (allTeamsOpen) renderAllTeamsModal();
   }
 

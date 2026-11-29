@@ -161,12 +161,17 @@
     const thumb = $('photoThumbBox');
     const st = $('photoStatusText');
     const clr = $('clearAvatarPhotoBtn');
+    const cur = AVATARS[selectedAv] || AVATARS[0];
     if (thumb) {
-      thumb.innerHTML = myCustomPhoto
-        ? `<img src="${myCustomPhoto}" alt="Profile" class="w-full h-full object-cover" />`
-        : uiIconHtml('camera', 18);
+      if (myCustomPhoto) {
+        thumb.style.background = '#46178f';
+        thumb.innerHTML = `<img src="${myCustomPhoto}" alt="Profile" class="w-full h-full object-cover" />`;
+      } else {
+        thumb.style.background = cur.bg;
+        thumb.innerHTML = SQA_ART.avatarSvg(selectedAv, 38);
+      }
     }
-    if (st) st.textContent = myCustomPhoto ? 'ใช้รูปโปรไฟล์ของคุณแล้ว!' : 'ใส่รูปถ่าย / รูปในเครื่องได้!';
+    if (st) st.textContent = myCustomPhoto ? 'ใช้รูปโปรไฟล์ของคุณแล้ว' : 'ใช้ตัวละครหรือใส่รูปตัวเองได้';
     if (clr) clr.classList.toggle('hidden', !myCustomPhoto);
     renderAvatarPicker();
   }
@@ -199,10 +204,15 @@
 
   function renderAvatarPicker() {
     const cur = AVATARS[selectedAv] || AVATARS[0];
+    const thumb = $('photoThumbBox');
+    if (thumb && !myCustomPhoto) {
+      thumb.style.background = cur.bg;
+      thumb.innerHTML = SQA_ART.avatarSvg(selectedAv, 38);
+    }
     if (myCustomPhoto) {
-      el.pickedAvPreview.innerHTML = `<span class="w-5 h-5 rounded-[4px] overflow-hidden border border-[#1e1b2e] inline-block align-middle"><img src="${myCustomPhoto}" class="w-full h-full object-cover" /></span><span>รูปของฉัน</span>`;
+      el.pickedAvPreview.innerHTML = `<span>รูปโปรไฟล์ของฉัน</span>`;
     } else {
-      el.pickedAvPreview.innerHTML = `${avatarHtml(selectedAv, 22)}<span>${esc(cur.name)}</span>`;
+      el.pickedAvPreview.innerHTML = `<span>ตัวละคร: ${esc(cur.name)}</span>`;
     }
     el.avatarGrid.innerHTML = AVATARS.map((a, i) => `
       <button type="button" data-av="${i}" title="${esc(a.name)}" class="av-btn ${!myCustomPhoto && i === selectedAv ? 'selected' : ''}" style="background:${a.bg}">
@@ -220,10 +230,23 @@
         } else {
           renderAvatarPicker();
         }
+        $('avatarGridWrap')?.classList.add('hidden');
+        const tAvBtn = $('toggleAvatarGridBtn');
+        if (tAvBtn) tAvBtn.textContent = 'เปลี่ยนตัว ▾';
       });
     });
   }
   updatePhotoPickerUI();
+
+  $('toggleAvatarGridBtn')?.addEventListener('click', () => {
+    SFX.click();
+    const wrap = $('avatarGridWrap');
+    const btn = $('toggleAvatarGridBtn');
+    if (!wrap) return;
+    const willOpen = wrap.classList.contains('hidden');
+    wrap.classList.toggle('hidden', !willOpen);
+    if (btn) btn.textContent = willOpen ? 'ซ่อนตัว ▴' : 'เปลี่ยนตัว ▾';
+  });
 
   $('avatarPhotoInput')?.addEventListener('change', async ev => {
     const file = ev.target.files && ev.target.files[0];
@@ -287,8 +310,10 @@
     const gridEl = $('loginTeamGrid');
     const previewEl = $('loginTeamMembersPreview');
 
+    const toggleBtn = $('toggleLoginTeamGridBtn');
     if (loginPeekRoom && loginPeekRoom.teamMode === false) {
       if (controls) controls.classList.add('hidden');
+      if (toggleBtn) toggleBtn.classList.add('hidden');
       if (soloNotice) soloNotice.classList.remove('hidden');
       if (badge) {
         badge.textContent = 'โหมดแข่งเดี่ยว';
@@ -297,7 +322,7 @@
       return;
     }
 
-    if (controls) controls.classList.remove('hidden');
+    if (toggleBtn) toggleBtn.classList.remove('hidden');
     if (soloNotice) soloNotice.classList.add('hidden');
 
     const cap = Game.MAX_TEAM_SIZE || 5;
@@ -328,11 +353,11 @@
     if (hintEl) {
       if (loginPeekRoom) {
         const totalP = Object.keys(loginPeekRoom.players || {}).length;
-        hintEl.textContent = `สดจากห้อง ${loginPeekRoom.code} (${totalP}/125 คน)`;
-        hintEl.className = isAuto ? 'text-[10px] font-bold text-[#fde047] truncate' : 'text-[10px] font-bold text-[#26890c] truncate';
+        hintEl.textContent = `ห้อง ${loginPeekRoom.code} • มีผู้เล่นแล้ว ${totalP}/125 คน`;
+        hintEl.className = 'text-[10px] font-bold text-[#26890c] truncate mt-0.5';
       } else {
-        hintEl.textContent = 'แตะเลข 1–25 ด้านล่างเพื่อเลือกเองได้!';
-        hintEl.className = isAuto ? 'text-[10px] font-bold text-[#fde047] truncate' : 'text-[10px] font-bold text-neutral-500 truncate';
+        hintEl.textContent = '25 ทีม • ทีมละ ≤5 คน (กดเลือกทีมได้)';
+        hintEl.className = 'text-[10px] font-bold text-neutral-500 truncate mt-0.5';
       }
     }
 
@@ -514,13 +539,37 @@
   $('closePlayerTeamModal')?.addEventListener('click', () => { SFX.click(); $('playerTeamModal')?.classList.add('hidden'); });
   $('playerTeamModal')?.addEventListener('click', e => { if (e.target === $('playerTeamModal')) $('playerTeamModal')?.classList.add('hidden'); });
 
+  $('toggleLoginTeamGridBtn')?.addEventListener('click', () => {
+    SFX.click();
+    const ctrl = $('loginTeamControls');
+    const btn = $('toggleLoginTeamGridBtn');
+    if (!ctrl) return;
+    const willOpen = ctrl.classList.contains('hidden');
+    ctrl.classList.toggle('hidden', !willOpen);
+    if (btn) btn.textContent = willOpen ? 'ซ่อนตาราง ▴' : 'เลือกทีม ▾';
+  });
+
+  $('playerAudioMenuBtn')?.addEventListener('click', e => {
+    e.stopPropagation();
+    SFX.click();
+    $('playerAudioBar')?.classList.toggle('hidden');
+  });
+
   document.addEventListener('click', e => {
+    const aBar = $('playerAudioBar');
+    const aBtn = $('playerAudioMenuBtn');
+    if (aBar && !aBar.classList.contains('hidden') && !aBar.contains(e.target) && (!aBtn || !aBtn.contains(e.target))) {
+      aBar.classList.add('hidden');
+    }
     const jBtn = e.target && e.target.closest ? e.target.closest('[data-join-team]') : null;
     if (jBtn && !jBtn.disabled) {
       SFX.click();
       const k = jBtn.dataset.joinTeam;
       selectedJoinTeam = (k === 'auto' || TEAMS[k]) ? k : 'auto';
       renderLoginTeamPicker();
+      $('loginTeamControls')?.classList.add('hidden');
+      const tBtn2 = $('toggleLoginTeamGridBtn');
+      if (tBtn2) tBtn2.textContent = 'เลือกทีม ▾';
       return;
     }
     const openTeamBtn = e.target && e.target.closest ? e.target.closest('[data-open-team-modal]') : null;
@@ -1010,6 +1059,9 @@
         peekCode = code;
         selectedJoinTeam = 'auto';
         renderLoginTeamPicker();
+        $('loginTeamControls')?.classList.remove('hidden');
+        const tBtn2 = $('toggleLoginTeamGridBtn');
+        if (tBtn2) tBtn2.textContent = 'ซ่อนตาราง ▴';
         SFX.wrong();
         bump($('loginTeamSection') || el.joinForm, 'shake');
         toast(`${TEAMS[chosenTeamFull].full} เต็มครบ 5/5 คนพอดี! กรุณาเลือกทีมอื่นที่ยังว่าง`, 'error', 3600);
@@ -1404,22 +1456,60 @@
     }
   });
 
+  let showAllItemsDock = false;
   function renderItemDock(me) {
-    el.itemDock.innerHTML = ITEM_KEYS.map(k => {
-      const it = ITEMS[k];
-      const count = (me.items && me.items[k]) || 0;
-      const isX2On = k === 'x2' && me.x2Active;
-      return `
-        <button data-item="${k}" class="item-btn relative py-1.5 px-1.5 flex items-center justify-center gap-1.5 text-white ${count === 0 && !isX2On ? 'empty' : 'item-owned'}"
-          style="background:${it.color};box-shadow:inset 0 2px 0 rgba(255,255,255,0.22), 0 3px 0 ${it.dark}">
-          ${count > 0 ? `<span class="item-badge">${count}</span>` : ''}
-          <span class="w-6 h-6 rounded-[4px] bg-black/20 grid place-items-center shrink-0">${itemIconHtml(k, 20)}</span>
-          <span class="text-[11px] font-display font-extrabold leading-tight truncate">${isX2On ? 'x2 เปิดอยู่!' : it.name}</span>
-        </button>`;
-    }).join('');
+    if (!el.itemDock) return;
+    const owned = ITEM_KEYS.filter(k => ((me.items && me.items[k]) || 0) > 0 || (k === 'x2' && me.x2Active));
+    const keysToShow = showAllItemsDock ? ITEM_KEYS : owned;
+    if (!showAllItemsDock) {
+      el.itemDock.className = 'flex items-center gap-1.5 overflow-x-auto';
+      const itemsHtml = owned.length
+        ? owned.map(k => {
+            const it = ITEMS[k];
+            const count = (me.items && me.items[k]) || 0;
+            const isX2On = k === 'x2' && me.x2Active;
+            return `
+              <button data-item="${k}" class="item-btn item-owned relative py-1.5 px-2.5 flex items-center gap-1.5 text-white shrink-0"
+                style="background:${it.color};box-shadow:inset 0 2px 0 rgba(255,255,255,0.22), 0 3px 0 ${it.dark}">
+                ${count > 0 ? `<span class="item-badge">${count}</span>` : ''}
+                <span class="w-5 h-5 rounded-[4px] bg-black/20 grid place-items-center shrink-0">${itemIconHtml(k, 17)}</span>
+                <span class="text-[11px] font-display font-extrabold whitespace-nowrap">${isX2On ? 'x2 เปิดอยู่!' : it.name}</span>
+              </button>`;
+          }).join('')
+        : `<div class="flex-1 text-[11px] font-bold text-white/75 px-2 py-1 truncate">ยังไม่มีไอเทม — ตอบการ์ดแดงหรือโบนัสเพื่อลุ้นรับ</div>`;
+      el.itemDock.innerHTML = `${itemsHtml}<button type="button" data-toggle-all-items="1" class="ml-auto shrink-0 px-2.5 py-2 rounded-[5px] bg-white/15 hover:bg-white/25 text-white text-[10px] font-extrabold whitespace-nowrap">ทั้งหมด (9) ▴</button>`;
+    } else {
+      el.itemDock.className = 'space-y-1.5';
+      el.itemDock.innerHTML = `
+        <div class="flex items-center justify-between px-1">
+          <span class="text-[10px] font-extrabold text-white/80 uppercase">กระเป๋าไอเทมทั้งหมด 9 ชนิด</span>
+          <button type="button" data-toggle-all-items="1" class="px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 text-white text-[10px] font-extrabold">ย่อแถบ ▾</button>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5">
+          ${keysToShow.map(k => {
+            const it = ITEMS[k];
+            const count = (me.items && me.items[k]) || 0;
+            const isX2On = k === 'x2' && me.x2Active;
+            return `
+              <button data-item="${k}" class="item-btn relative py-1.5 px-1.5 flex items-center justify-center gap-1.5 text-white ${count === 0 && !isX2On ? 'empty' : 'item-owned'}"
+                style="background:${it.color};box-shadow:inset 0 2px 0 rgba(255,255,255,0.22), 0 3px 0 ${it.dark}">
+                ${count > 0 ? `<span class="item-badge">${count}</span>` : ''}
+                <span class="w-6 h-6 rounded-[4px] bg-black/20 grid place-items-center shrink-0">${itemIconHtml(k, 20)}</span>
+                <span class="text-[11px] font-display font-extrabold leading-tight truncate">${isX2On ? 'x2 เปิดอยู่!' : it.name}</span>
+              </button>`;
+          }).join('')}
+        </div>`;
+    }
 
     el.itemDock.querySelectorAll('[data-item]').forEach(btn => {
       btn.addEventListener('click', () => handleItemTap(btn.dataset.item));
+    });
+    el.itemDock.querySelectorAll('[data-toggle-all-items]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        SFX.click();
+        showAllItemsDock = !showAllItemsDock;
+        renderItemDock(me);
+      });
     });
   }
 
@@ -2324,19 +2414,16 @@
           const cap = Game.MAX_TEAM_SIZE || 5;
           gameTeamCard.innerHTML = `
             <div class="flex items-center justify-between gap-2">
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  ${teamBadgeHtml(me.team, true)}
-                  <span class="font-display font-black text-sm text-[#333] truncate">${esc(t.full)}</span>
+              <div class="flex items-center gap-2 min-w-0">
+                ${teamBadgeHtml(me.team, true)}
+                <div class="min-w-0">
+                  <div class="font-display font-black text-xs sm:text-sm text-[#333] truncate">${esc(t.name)} • อันดับ #${myTeamRankIdx + 1}</div>
+                  <div class="text-[10px] font-bold text-neutral-500 truncate">${(myTeamStat ? myTeamStat.score : 0).toLocaleString()} แต้ม • สมาชิก ${mates.length}/${cap} คน</div>
                 </div>
-                <div class="text-[11px] font-extrabold text-neutral-500 mt-0.5">อันดับทีม #${myTeamRankIdx + 1} • ${(myTeamStat ? myTeamStat.score : 0).toLocaleString()} แต้ม</div>
               </div>
-              <button type="button" data-open-team-modal="1" class="btn-3d px-2.5 py-1.5 text-[11px] text-white shrink-0 whitespace-nowrap" style="background:${t.color};box-shadow:0 3px 0 ${t.dark}">
-                ${canSwitch ? 'เลือกทีม / เปลี่ยนทีม' : 'ดูสมาชิกทีม'}
+              <button type="button" data-open-team-modal="1" class="px-2.5 py-1.5 rounded-[5px] border border-neutral-300 bg-neutral-100 hover:bg-neutral-200 text-[#333] font-display font-extrabold text-[11px] shrink-0 whitespace-nowrap">
+                ${canSwitch ? 'เปลี่ยนทีม' : 'ดูสมาชิก'}
               </button>
-            </div>
-            <div class="mt-2 pt-1.5 border-t border-neutral-200 text-[11px] font-bold text-neutral-600 truncate">
-              สมาชิกทีม (${mates.length}/${cap} คน): ${mates.map(m => esc(m.name)).join(' • ') || '-'}
             </div>`;
         }
       }
@@ -2537,14 +2624,13 @@
       const myTeamObj = (room.teamMode && me.team && TEAMS[me.team]) ? TEAMS[me.team] : null;
       const myMates = myTeamObj ? Object.values(room.players || {}).filter(p => p.team === me.team) : [];
       const lobbyTeamBar = room.teamMode ? `
-        <div class="pt-2 border-t border-neutral-200 mt-2">
-          <div class="text-[11px] font-extrabold text-[#46178f] mb-1">
-            ${myTeamObj ? `ทีมของคุณ: ${esc(myTeamObj.full)} (${myMates.length}/${Game.MAX_TEAM_SIZE || 5} คน) — ${myMates.map(m => esc(m.name)).join(' • ')}` : 'โหมดแบ่งทีม 25 ทีม (ทีมละไม่เกิน 5 คน)'}
+        <div class="pt-2 border-t border-neutral-200 mt-2 space-y-1.5">
+          <div class="text-[11px] font-bold text-neutral-600">
+            ${myTeamObj ? `สมาชิกทีม (${myMates.length}/${Game.MAX_TEAM_SIZE || 5}): ${myMates.map(m => esc(m.name)).join(' • ')}` : 'โหมดแบ่งทีม 25 ทีม (ทีมละไม่เกิน 5 คน)'}
           </div>
-          <div class="text-[10px] font-bold text-neutral-500 mb-1.5">แตะเลือกหรือเปลี่ยนทีม 1–25 ด้านล่างได้เลย!</div>
-          <div class="grid grid-cols-5 gap-1.5">
-            ${renderTeamSelectorButtons(room, me)}
-          </div>
+          <button type="button" data-open-team-modal="1" class="btn-3d k-btn-blue px-4 py-2 text-xs inline-flex items-center gap-1.5">
+            ${uiIconHtml('users', 13)}<span>เลือกทีม / เปลี่ยนทีม (25 ทีม)</span>
+          </button>
         </div>` : '';
       el.stateExtra.innerHTML = `<div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-[8px] bg-[#241f35] text-white font-black text-base shadow">${avatarHtml(me.avatar, 36, '', me.photoBlocked ? '' : myId)}<span>${esc(me.name)}</span>${room.teamMode && me.team ? teamBadgeHtml(me.team, true) : ''}</div>${lobbyTeamBar}${lobbyReactBar}`;
       el.stateOverlay.classList.remove('hidden');

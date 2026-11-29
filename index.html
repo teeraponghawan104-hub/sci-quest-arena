@@ -18,28 +18,13 @@
     <div class="flex items-center gap-2 flex-wrap justify-end">
       <a href="cards.html" onclick="SFX.click()" class="btn-3d k-btn-white px-3 sm:px-3.5 py-2 text-xs sm:text-sm flex items-center gap-1.5 whitespace-nowrap">
         <span data-art-ui="cards" data-art-size="16" class="sqa-ico text-[#46178f]"></span>
-        <span class="hidden sm:inline">พิมพ์การ์ด QR (36 ใบ)</span>
+        <span class="hidden sm:inline">พิมพ์การ์ด QR</span>
         <span class="sm:hidden">การ์ด QR</span>
       </a>
-      <button type="button" data-fullscreen-btn class="btn-3d k-btn-white px-3 py-2 text-xs sm:text-sm flex items-center gap-1.5" title="เปิดโหมดเต็มจอ">
-        <span data-fs-icon class="sqa-ico"></span>
-        <span data-fs-text class="hidden sm:inline">เต็มจอ</span>
-      </button>
-      <button type="button" data-bgm-next class="btn-3d k-btn-white px-2.5 py-2 text-xs sm:text-sm flex items-center gap-1" title="สลับเพลงประกอบถัดไป (6 สไตล์)">
-        <span data-art-ui="music" data-art-size="14" class="sqa-ico text-[#46178f]"></span>
-        <span data-bgm-cur-name class="hidden md:inline max-w-[120px] truncate">Kahoot! Groove</span>
-        <span data-art-ui="skipNext" data-art-size="13" class="sqa-ico text-neutral-500"></span>
-      </button>
       <div class="vol-pill vol-pill-white" aria-label="ปรับระดับเสียง">
         <button id="muteBtn" type="button" data-vol-mute class="vol-step-btn" title="เปิด/ปิดเสียง"></button>
-        <button type="button" data-vol-down class="vol-step-btn" title="ลดเสียง">
-          <span data-art-ui="minus" data-art-size="14" class="sqa-ico"></span>
-        </button>
-        <span data-vol-label class="font-display font-black text-xs w-9 text-center tabular">75%</span>
-        <button type="button" data-vol-up class="vol-step-btn" title="เพิ่มเสียง">
-          <span data-art-ui="plus" data-art-size="14" class="sqa-ico"></span>
-        </button>
-        <button type="button" data-vol-mixer class="vol-step-btn border-l border-neutral-200 !rounded-l-none ml-0.5 text-[#46178f]" title="ปรับเสียงแยกช่อง (เพลง / เอฟเฟกต์ / พากย์)">
+        <span data-vol-label class="font-display font-black text-xs px-1.5 text-center tabular">75%</span>
+        <button type="button" data-vol-mixer class="vol-step-btn border-l border-neutral-200 !rounded-l-none text-[#46178f]" title="ตั้งค่าเสียง / เพลงประกอบ">
           <span data-art-ui="sliders" data-art-size="14" class="sqa-ico"></span>
         </button>
       </div>
@@ -143,30 +128,37 @@
       </div>
     </section>
 
-    <!-- 4 บล็อกคำตอบสไตล์ Kahoot! แสดงเนื้อหาภาพยนตร์วิทยาศาสตร์ 4 เรื่อง -->
-    <section class="mb-6">
-      <div class="text-xs font-extrabold uppercase tracking-wider text-white/85 mb-2.5 text-center">
-        4 หัวข้อจากเทศกาลภาพยนตร์วิทยาศาสตร์
-      </div>
-      <div id="filmList" class="grid sm:grid-cols-2 gap-2.5"></div>
-    </section>
-
-    <!-- แถบการ์ด 3 สี & ไอเทม 9 ชนิด -->
-    <section class="grid md:grid-cols-2 gap-3.5">
-      <div class="k-panel p-4">
-        <div class="text-xs font-extrabold uppercase tracking-wider mb-2.5 text-white/90">
-          ระบบการ์ดคำถาม 3 สี (ไม่จับเวลา • ตรวจภาษาไทยอัตโนมัติ)
+    <!-- รายละเอียดกติกา ภาพยนตร์ 4 เรื่อง & ไอเทม (พับเก็บให้หน้าแรกโล่งสบายตา เปิดดูได้เมื่อต้องการ) -->
+    <details class="k-panel px-4 py-3">
+      <summary class="font-display font-extrabold text-sm text-white/95 cursor-pointer select-none flex items-center justify-between gap-2">
+        <span>ดูรายละเอียดกติกา • ภาพยนตร์ 4 เรื่อง • การ์ด 3 สี &amp; ไอเทมในเกม</span>
+        <span class="text-xs text-[#ffa602] font-black shrink-0">เปิดดู ▾</span>
+      </summary>
+      <div class="pt-4 space-y-5">
+        <div>
+          <div class="text-xs font-extrabold uppercase tracking-wider text-white/85 mb-2.5 text-center">
+            4 หัวข้อจากเทศกาลภาพยนตร์วิทยาศาสตร์
+          </div>
+          <div id="filmList" class="grid sm:grid-cols-2 gap-2.5"></div>
         </div>
-        <div id="colorGrid" class="grid grid-cols-3 gap-2"></div>
-      </div>
 
-      <div class="k-panel p-4">
-        <div class="text-xs font-extrabold uppercase tracking-wider mb-2.5 text-white/90">
-          ไอเทมป่วนเพื่อน 9 ชนิด (จากโบนัส & การ์ดแดง)
+        <div class="grid md:grid-cols-2 gap-3.5">
+          <div class="bg-[#25076b]/70 border border-white/10 rounded-[8px] p-4">
+            <div class="text-xs font-extrabold uppercase tracking-wider mb-2.5 text-white/90">
+              ระบบการ์ดคำถาม 3 สี (ไม่จับเวลา • ตรวจภาษาไทยอัตโนมัติ)
+            </div>
+            <div id="colorGrid" class="grid grid-cols-3 gap-2"></div>
+          </div>
+
+          <div class="bg-[#25076b]/70 border border-white/10 rounded-[8px] p-4">
+            <div class="text-xs font-extrabold uppercase tracking-wider mb-2.5 text-white/90">
+              ไอเทมป่วนเพื่อน 9 ชนิด (จากโบนัส &amp; การ์ดแดง)
+            </div>
+            <div id="itemGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+          </div>
         </div>
-        <div id="itemGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
       </div>
-    </section>
+    </details>
   </main>
 
   <footer class="relative z-10 text-center py-3 text-xs font-bold text-white/75">

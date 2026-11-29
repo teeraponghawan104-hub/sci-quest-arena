@@ -59,81 +59,125 @@
         </button>
       </div>
 
-      <!-- โลโก้ Sci-Quest! + ปุ่มเต็มจอ/เปลี่ยนห้อง/รีเซ็ต/เสียง (เรียงแถวเดียวบน 1080p+, เรียง 2 แถวสะอาดตาบนจอเล็ก) -->
-      <div class="flex items-center justify-between min-[1720px]:justify-end gap-1.5 flex-wrap min-[1720px]:flex-nowrap shrink-0">
+      <!-- โลโก้ Sci-Quest! + ปุ่มสะอาดตา 3 ปุ่ม (เต็มจอ / เสียง / จัดการห้อง) -->
+      <div class="flex items-center justify-between min-[1720px]:justify-end gap-2 flex-wrap min-[1720px]:flex-nowrap shrink-0 relative">
         <div class="flex items-center gap-1.5 px-1 shrink-0">
           <span data-art-hero="brandSpark" data-art-size="36" class="sqa-ico drop-shadow-[0_3px_0_rgba(0,0,0,0.28)]"></span>
           <div class="k-logo text-3xl sm:text-4xl whitespace-nowrap">Sci-Quest!</div>
         </div>
+
         <button id="fsBtn" type="button" data-fullscreen-btn class="btn-3d k-btn-white px-3 py-2 text-xs sm:text-sm flex items-center gap-1.5 whitespace-nowrap shrink-0" title="เปิดโหมดเต็มจอ (กดปุ่ม F)">
           <span data-fs-icon class="sqa-ico"></span>
           <span data-fs-text>เต็มจอ</span>
         </button>
-        <button id="newPinBtn" class="btn-3d k-btn-blue px-2.5 py-2 text-xs sm:text-sm flex items-center gap-1 whitespace-nowrap shrink-0" title="สุ่มรหัสห้อง PIN ใหม่">
-          <span data-art-ui="dice" data-art-size="15" class="sqa-ico"></span>
-          <span>ห้องใหม่</span>
-        </button>
-        <button id="resetBtn" class="btn-3d k-btn-dark px-2.5 py-2 text-xs sm:text-sm flex items-center gap-1 whitespace-nowrap shrink-0" title="ล้างข้อมูลผู้เล่นและคะแนนในห้องนี้">
-          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
-          <span>ล้างห้อง</span>
-        </button>
-        <button id="bgmBtn" class="btn-3d k-btn-dark px-2.5 py-2 text-xs sm:text-sm flex items-center gap-1 whitespace-nowrap shrink-0" title="เปิด/ปิดเพลงประกอบ"></button>
-        <button type="button" data-bgm-next class="btn-3d k-btn-dark px-2.5 py-2 text-xs flex items-center justify-center whitespace-nowrap shrink-0" title="เปลี่ยนเพลงประกอบถัดไป (มี 6 สไตล์)">
-          <span data-art-ui="skipNext" data-art-size="16" class="sqa-ico text-[#ffa602]"></span>
-        </button>
-        <button id="voiceBtn" class="btn-3d k-btn-dark px-2.5 py-2 text-xs sm:text-sm flex items-center gap-1 whitespace-nowrap shrink-0" title="เปิด/ปิดเสียงพากย์กวนๆ"></button>
-        <div class="vol-pill vol-pill-dark py-1.5 px-1.5 shrink-0" aria-label="ปรับระดับเสียง">
-          <button id="muteBtn" type="button" data-vol-mute class="vol-step-btn" title="เปิด/ปิดเสียงทั้งหมด"></button>
-          <button type="button" data-vol-down class="vol-step-btn" title="ลดเสียง">
-            <span data-art-ui="minus" data-art-size="14" class="sqa-ico"></span>
+
+        <!-- ปุ่มเปิดเมนูเสียง -->
+        <div class="relative">
+          <button id="hostAudioMenuBtn" type="button" class="btn-3d k-btn-dark px-3 py-2 text-xs sm:text-sm flex items-center gap-1.5 whitespace-nowrap shrink-0" title="ตั้งค่าเสียงและเพลงประกอบ">
+            <span data-art-ui="music" data-art-size="15" class="sqa-ico text-[#ffa602]"></span>
+            <span>เสียง</span>
+            <span data-vol-label class="font-display font-black text-xs text-[#ffa602] tabular">75%</span>
+            <span class="text-[10px] opacity-75">▾</span>
           </button>
-          <span data-vol-label class="font-display font-black text-xs w-9 text-center tabular text-[#ffa602]">75%</span>
-          <button type="button" data-vol-up class="vol-step-btn" title="เพิ่มเสียง">
-            <span data-art-ui="plus" data-art-size="14" class="sqa-ico"></span>
+          <div id="hostAudioPopover" class="hidden absolute right-0 mt-2 w-72 rounded-[8px] bg-[#241f35] border-2 border-white/20 p-3 shadow-2xl z-[160] space-y-2.5">
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-white/75">ควบคุมเสียงและเพลงประกอบ</div>
+            <div class="flex items-center gap-1.5">
+              <button id="bgmBtn" class="btn-3d k-btn-dark flex-1 px-2.5 py-2 text-xs flex items-center justify-center gap-1 whitespace-nowrap" title="เปิด/ปิดเพลงประกอบ"></button>
+              <button type="button" data-bgm-next class="btn-3d k-btn-dark px-2.5 py-2 text-xs flex items-center justify-center shrink-0" title="เปลี่ยนเพลงประกอบถัดไป (มี 6 สไตล์)">
+                <span data-art-ui="skipNext" data-art-size="16" class="sqa-ico text-[#ffa602]"></span>
+              </button>
+              <button id="voiceBtn" class="btn-3d k-btn-dark flex-1 px-2.5 py-2 text-xs flex items-center justify-center gap-1 whitespace-nowrap" title="เปิด/ปิดเสียงพากย์กวนๆ"></button>
+            </div>
+            <div class="vol-pill vol-pill-dark py-1.5 px-2 w-full justify-between" aria-label="ปรับระดับเสียง">
+              <button id="muteBtn" type="button" data-vol-mute class="vol-step-btn" title="เปิด/ปิดเสียงทั้งหมด"></button>
+              <button type="button" data-vol-down class="vol-step-btn" title="ลดเสียง">
+                <span data-art-ui="minus" data-art-size="14" class="sqa-ico"></span>
+              </button>
+              <span data-vol-label class="font-display font-black text-xs w-10 text-center tabular text-[#ffa602]">75%</span>
+              <button type="button" data-vol-up class="vol-step-btn" title="เพิ่มเสียง">
+                <span data-art-ui="plus" data-art-size="14" class="sqa-ico"></span>
+              </button>
+              <button type="button" data-vol-mixer class="vol-step-btn border-l border-white/15 !rounded-l-none ml-0.5 text-[#ffa602]" title="ปรับเสียงแยกช่อง (เพลง / เอฟเฟกต์ / พากย์)">
+                <span data-art-ui="sliders" data-art-size="14" class="sqa-ico"></span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ปุ่มเปิดเมนูจัดการห้อง (ตั้งเวลา / โหมดทีม / บอท / ล้างห้อง) -->
+        <div class="relative">
+          <button id="hostToolsMenuBtn" type="button" class="btn-3d k-btn-dark px-3 py-2 text-xs sm:text-sm flex items-center gap-1.5 whitespace-nowrap shrink-0" title="เครื่องมือจัดการห้อง">
+            <span data-art-ui="sliders" data-art-size="15" class="sqa-ico text-[#4ade80]"></span>
+            <span>จัดการห้อง</span>
+            <span class="text-[10px] opacity-75">▾</span>
           </button>
-          <button type="button" data-vol-mixer class="vol-step-btn border-l border-white/15 !rounded-l-none ml-0.5 text-[#ffa602]" title="ปรับเสียงแยกช่อง (เพลง / เอฟเฟกต์ / พากย์)">
-            <span data-art-ui="sliders" data-art-size="14" class="sqa-ico"></span>
-          </button>
+          <div id="hostToolsPopover" class="hidden absolute right-0 mt-2 w-72 rounded-[8px] bg-[#241f35] border-2 border-white/20 p-3 shadow-2xl z-[160] space-y-2.5">
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-white/75">ตั้งค่าห้อง &amp; เครื่องมือครู</div>
+            <div class="flex items-center gap-2 bg-[#33106d] p-2 rounded-[6px] border border-white/15">
+              <span data-art-ui="clock" data-art-size="15" class="sqa-ico text-[#ffa602] shrink-0"></span>
+              <select id="matchTimeSelect" class="flex-1 bg-white text-[#333] font-display font-extrabold text-xs rounded-[4px] px-2 py-1.5 cursor-pointer outline-none" title="ตั้งเวลาการแข่งขัน (หมดเวลาสรุปผลอัตโนมัติ)">
+                <option value="0">เวลา: ไม่จำกัด</option>
+                <option value="180">เวลา: 3 นาที</option>
+                <option value="300">เวลา: 5 นาที</option>
+                <option value="600">เวลา: 10 นาที</option>
+                <option value="900">เวลา: 15 นาที</option>
+                <option value="1200">เวลา: 20 นาที</option>
+                <option value="1800">เวลา: 30 นาที</option>
+                <option value="custom">กำหนดเอง...</option>
+              </select>
+            </div>
+            <button id="teamModeBtn" type="button" class="btn-3d k-btn-yellow w-full px-3 py-2 text-xs flex items-center justify-center gap-1.5 whitespace-nowrap" title="เปิด/ปิด โหมดแข่งขัน 25 ทีม (ทีมละไม่เกิน 5 คน)">
+              <span data-art-ui="users" data-art-size="15" class="sqa-ico"></span>
+              <span id="teamModeLabel">โหมด: 25 ทีม (≤5)</span>
+            </button>
+            <button id="giftAllBtn" class="btn-3d k-btn-white w-full px-3 py-2 text-xs flex items-center justify-center gap-1.5 whitespace-nowrap" title="สุ่มแจกไอเทมให้ผู้เล่นทุกคนคนละ 1 ชิ้นทันที">
+              <span data-art-hero="giftBox" data-art-size="17" class="sqa-ico"></span>
+              <span>แจกไอเทมทั้งห้อง</span>
+            </button>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button id="addBotsBtn" class="btn-3d k-btn-blue px-2.5 py-2 text-xs flex items-center justify-center gap-1 whitespace-nowrap">
+                <span>◆</span>
+                <span>+ บอท 4</span>
+              </button>
+              <button id="simToggleBtn" class="btn-3d k-btn-dark px-2.5 py-2 text-xs flex items-center justify-center gap-1 whitespace-nowrap">
+                <span data-art-ui="play" data-art-size="13" class="sqa-ico text-[#4ade80]"></span>
+                <span>จำลองเล่น</span>
+              </button>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 pt-1 border-t border-white/15">
+              <button id="newPinBtn" class="btn-3d k-btn-blue px-2.5 py-2 text-xs flex items-center justify-center gap-1 whitespace-nowrap" title="สุ่มรหัสห้อง PIN ใหม่">
+                <span data-art-ui="dice" data-art-size="14" class="sqa-ico"></span>
+                <span>ห้องใหม่</span>
+              </button>
+              <button id="resetBtn" class="btn-3d k-btn-red px-2.5 py-2 text-xs flex items-center justify-center gap-1 whitespace-nowrap" title="ล้างข้อมูลผู้เล่นและคะแนนในห้องนี้">
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                <span>ล้างห้อง</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </header>
 
-    <!-- ===================== KAHOOT! CONTROL BAR ===================== -->
-    <section class="k-panel flex flex-wrap min-[1720px]:flex-nowrap items-center justify-between gap-2.5 px-3.5 py-3">
-      <!-- จำนวนผู้เล่น + สถานะ + ระบบกำหนดเวลาเกม -->
+    <!-- ===================== KAHOOT! CONTROL BAR (สะอาดตา เฉพาะ 5 ปุ่มหลักหน้าชั้นเรียน) ===================== -->
+    <section class="k-panel flex flex-wrap min-[1720px]:flex-nowrap items-center justify-between gap-2.5 px-3.5 py-2.5">
+      <!-- จำนวนผู้เล่น + สถานะ + ป้ายโหมด + นาฬิกา -->
       <div class="flex flex-wrap items-center gap-2 shrink-0">
         <div id="playerCountBadge" class="bg-[#333333] text-white px-3.5 py-2 rounded-[6px] font-display font-extrabold text-sm sm:text-base whitespace-nowrap inline-flex items-center gap-1.5 shadow-[0_3px_0_#141414]">
           <span data-art-ui="users" data-art-size="16" class="sqa-ico text-[#ffa602]"></span>
           <span>0 คน</span>
         </div>
         <span id="statusBadge" class="px-3 py-2 rounded-[6px] text-xs sm:text-sm font-extrabold uppercase whitespace-nowrap">รอเริ่มเกม</span>
-
-        <!-- ระบบกำหนดเวลาเกม (หมดเวลาสรุปผลโพเดียมอัตโนมัติ) -->
-        <div class="flex items-center gap-1.5 bg-[#33106d] pl-2 pr-1 py-1 rounded-[6px] border border-white/15">
-          <span data-art-ui="clock" data-art-size="16" class="sqa-ico text-[#ffa602]"></span>
-          <select id="matchTimeSelect" class="bg-white text-[#333] font-display font-extrabold text-xs sm:text-sm rounded-[4px] px-2.5 py-1.5 cursor-pointer outline-none" title="ตั้งเวลาการแข่งขัน (หมดเวลาสรุปผลอัตโนมัติ)">
-            <option value="0">ไม่จำกัดเวลา</option>
-            <option value="180">3 นาที</option>
-            <option value="300">5 นาที</option>
-            <option value="600">10 นาที</option>
-            <option value="900">15 นาที</option>
-            <option value="1200">20 นาที</option>
-            <option value="1800">30 นาที</option>
-            <option value="custom">กำหนดเอง...</option>
-          </select>
-          <div id="matchTimerPill" class="hidden px-3 py-1 rounded-[4px] bg-[#ffa602] text-[#333] font-display font-black text-base sm:text-lg tabular leading-tight whitespace-nowrap inline-flex items-center gap-1.5">
-            00:00
-          </div>
-        </div>
-
-        <!-- สวิตช์สลับ โหมดเดี่ยว / โหมดแบ่งทีม 25 ทีม (ทีมละไม่เกิน 5 คน) -->
-        <button id="teamModeBtn" type="button" class="btn-3d k-btn-dark px-3 py-2 text-xs sm:text-sm flex items-center gap-1.5 whitespace-nowrap shrink-0" title="เปิด/ปิด โหมดแข่งขัน 25 ทีม (ทีมละไม่เกิน 5 คน)">
-          <span data-art-ui="users" data-art-size="15" class="sqa-ico text-[#ffa602]"></span>
-          <span id="teamModeLabel">โหมด: เดี่ยว</span>
+        <button id="hostModeQuickPill" type="button" class="px-3 py-2 rounded-[6px] bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-extrabold whitespace-nowrap inline-flex items-center gap-1.5 transition" title="ดูรายละเอียด 25 ทีม / สมาชิก">
+          <span data-art-ui="users" data-art-size="14" class="sqa-ico text-[#ffa602]"></span>
+          <span id="hostModeQuickText">25 ทีม (≤5)</span>
         </button>
+        <div id="matchTimerPill" class="hidden px-3 py-1.5 rounded-[6px] bg-[#ffa602] text-[#333] font-display font-black text-base sm:text-lg tabular leading-tight whitespace-nowrap inline-flex items-center gap-1.5">
+          00:00
+        </div>
       </div>
 
-      <!-- ปุ่มควบคุมหลักของครู (4 สี Kahoot!) -->
+      <!-- ปุ่มควบคุมหลักของครู 5 ปุ่ม -->
       <div class="flex flex-wrap min-[1720px]:flex-nowrap items-center gap-2">
         <button id="playPauseBtn" class="btn-3d k-btn-green px-4 py-2.5 text-xs sm:text-sm flex items-center gap-1.5 whitespace-nowrap shrink-0">
           <i data-lucide="play" class="w-5 h-5"></i>
@@ -152,27 +196,12 @@
 
         <button id="chaosBtn" class="btn-3d px-3 py-2.5 text-xs sm:text-sm flex items-center gap-1.5 whitespace-nowrap text-white" style="background:#c026d3;box-shadow:inset 0 2px 0 rgba(255,255,255,0.24),0 5px 0 #701a75" title="เปิดแผงอีเวนต์ป่วนห้องเพิ่มความตื่นเต้น!">
           <span data-art-hero="chaosWheel" data-art-size="19" class="sqa-ico"></span>
-          <span>อีเวนต์ป่วนห้อง</span>
-        </button>
-
-        <button id="giftAllBtn" class="btn-3d k-btn-white px-3 py-2.5 text-xs sm:text-sm flex items-center gap-1.5 whitespace-nowrap" title="สุ่มแจกไอเทมให้ผู้เล่นทุกคนคนละ 1 ชิ้นทันที">
-          <span data-art-hero="giftBox" data-art-size="19" class="sqa-ico"></span>
-          <span>แจกไอเทม</span>
+          <span>อีเวนต์พิเศษ</span>
         </button>
 
         <button id="podiumBtn" class="btn-3d k-btn-red px-3.5 py-2.5 text-xs sm:text-sm flex items-center gap-1.5 whitespace-nowrap">
           <span data-art-ui="trophyMini" data-art-size="15" class="sqa-ico"></span>
-          <span>โพเดียม 1-2-3</span>
-        </button>
-
-        <button id="addBotsBtn" class="btn-3d k-btn-blue px-3 py-2.5 text-xs sm:text-sm flex items-center gap-1 whitespace-nowrap">
-          <span>◆</span>
-          <span>+ บอท 4</span>
-        </button>
-
-        <button id="simToggleBtn" class="btn-3d k-btn-dark px-3 py-2.5 text-xs sm:text-sm flex items-center gap-1.5 whitespace-nowrap">
-          <span data-art-ui="play" data-art-size="14" class="sqa-ico text-[#4ade80]"></span>
-          <span>จำลองอัตโนมัติ</span>
+          <span>จบเกม / โพเดียม</span>
         </button>
       </div>
     </section>

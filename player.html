@@ -36,20 +36,10 @@
         <span>หน้าแรก</span>
       </a>
       <div class="flex items-center gap-1.5 shrink-0">
-        <button type="button" data-fullscreen-btn class="btn-3d k-btn-dark w-8 h-8 grid place-items-center" title="เปิดโหมดเต็มจอ">
-          <span data-fs-icon class="sqa-ico"></span>
-        </button>
         <div class="vol-pill vol-pill-dark !py-0.5 !px-1" aria-label="ปรับระดับเสียง">
-          <button id="loginMuteBtn" type="button" data-vol-mute class="vol-step-btn !w-6 !h-6" title="เปิด/ปิดเสียง"></button>
-          <button type="button" data-vol-down class="vol-step-btn !w-6 !h-6" title="ลดเสียง">
-            <span data-art-ui="minus" data-art-size="13" class="sqa-ico"></span>
-          </button>
-          <span data-vol-label class="font-display font-black text-[11px] w-8 text-center tabular text-[#ffa602]">75%</span>
-          <button type="button" data-vol-up class="vol-step-btn !w-6 !h-6" title="เพิ่มเสียง">
-            <span data-art-ui="plus" data-art-size="13" class="sqa-ico"></span>
-          </button>
-          <button type="button" data-vol-mixer class="vol-step-btn !w-6 !h-6 border-l border-white/15 !rounded-l-none text-[#ffa602]" title="ปรับเสียงแยกช่อง">
-            <span data-art-ui="sliders" data-art-size="13" class="sqa-ico"></span>
+          <button id="loginMuteBtn" type="button" data-vol-mute class="vol-step-btn !w-7 !h-7" title="เปิด/ปิดเสียง"></button>
+          <button type="button" data-vol-mixer class="vol-step-btn !w-7 !h-7 border-l border-white/15 !rounded-l-none text-[#ffa602]" title="ตั้งค่าเสียง / เพลงประกอบ">
+            <span data-art-ui="sliders" data-art-size="14" class="sqa-ico"></span>
           </button>
         </div>
       </div>
@@ -82,22 +72,30 @@
         </div>
         <div id="joinNameError" class="hidden rounded-[5px] bg-[#fee2e2] border border-[#e21b3c] px-2.5 py-1.5 text-[11px] font-extrabold text-[#b91c1c] text-center"></div>
 
-        <!-- เลือกทีมก่อนเข้าห้อง (25 ทีม • ทีมละไม่เกิน 5 คน) -->
-        <div id="loginTeamSection" class="rounded-[6px] bg-[#f6f2ff] border-2 border-[#46178f]/25 p-2.5 space-y-2">
-          <div class="flex items-center justify-between gap-1.5 flex-wrap">
-            <span class="text-[11px] font-extrabold text-[#46178f] inline-flex items-center gap-1">
-              <span data-art-ui="users" data-art-size="13" class="sqa-ico"></span>
-              <span>เลือกทีม (25 ทีม • ทีมละ ≤5 คน)</span>
-            </span>
-            <span id="loginPickedTeamBadge" class="px-2 py-0.5 rounded-[4px] bg-[#46178f] text-white text-[10px] font-extrabold">สุ่มทีมว่างอัตโนมัติ</span>
+        <!-- เลือกทีมก่อนเข้าห้อง (พับเก็บเป็นแถวเดียว กดเปิดเลือก 25 ทีมได้ทันที) -->
+        <div id="loginTeamSection" class="rounded-[8px] bg-neutral-50 border border-neutral-200 p-2.5 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[11px] font-extrabold text-neutral-500 inline-flex items-center gap-1">
+                  <span data-art-ui="users" data-art-size="13" class="sqa-ico text-[#46178f]"></span>
+                  <span>ทีม:</span>
+                </span>
+                <span id="loginPickedTeamBadge" class="px-2 py-0.5 rounded-[4px] bg-[#46178f] text-white text-[11px] font-extrabold">สุ่มทีมว่างอัตโนมัติ</span>
+              </div>
+              <div id="loginTeamLiveHint" class="text-[10px] font-bold text-neutral-500 truncate mt-0.5">25 ทีม • ทีมละ ≤5 คน</div>
+            </div>
+            <button id="toggleLoginTeamGridBtn" type="button" class="px-2.5 py-1.5 rounded-[6px] border border-neutral-300 bg-white hover:bg-neutral-100 text-[#333] font-display font-extrabold text-xs shrink-0 whitespace-nowrap">
+              เลือกทีม ▾
+            </button>
           </div>
           <div id="loginTeamSoloNotice" class="hidden rounded-[5px] bg-white border border-neutral-200 px-2.5 py-1.5 text-[11px] font-bold text-neutral-600 text-center">
             ห้องนี้ครูตั้งเป็นโหมดแข่งเดี่ยว (ไม่ต้องเลือกทีม)
           </div>
-          <div id="loginTeamControls" class="space-y-1.5">
+          <div id="loginTeamControls" class="hidden space-y-1.5 pt-2 border-t border-neutral-200">
             <button id="loginAutoTeamBtn" type="button" data-join-team="auto" class="w-full py-1.5 px-2.5 rounded-[5px] font-display font-black text-xs border-2 border-[#1e1b2e] bg-[#1e1b2e] text-white flex items-center justify-between gap-2">
               <span class="shrink-0">สุ่มทีมว่างให้อัตโนมัติ</span>
-              <span id="loginTeamLiveHint" class="text-[10px] font-bold text-[#fde047] truncate">แตะเลข 1–25 ด้านล่างเพื่อเลือกเองได้!</span>
+              <span class="text-[10px] font-bold text-[#fde047] truncate">หรือแตะเลข 1–25 ด้านล่าง</span>
             </button>
             <div id="loginTeamGrid" class="grid grid-cols-5 gap-1"></div>
             <div id="loginTeamMembersPreview" class="rounded-[5px] bg-white border border-neutral-200 px-2 py-1 text-[11px] font-bold text-neutral-600 truncate">
@@ -106,33 +104,33 @@
           </div>
         </div>
 
-        <!-- อัปโหลดรูปโปรไฟล์ตัวเอง (ถ่ายรูป / เลือกจากเครื่อง) หรือเลือกมาสคอต 16 แบบ -->
-        <div class="flex items-center justify-between gap-2 bg-neutral-100 border border-neutral-200 rounded-[6px] p-2">
-          <div class="flex items-center gap-2 min-w-0">
-            <div id="photoThumbBox" class="w-10 h-10 rounded-[6px] bg-[#46178f] text-white grid place-items-center overflow-hidden border-2 border-[#1e1b2e] shrink-0">
-              <span data-art-ui="camera" data-art-size="18" class="sqa-ico"></span>
+        <!-- โปรไฟล์ผู้เล่น (รวมรูปถ่ายตัวเอง + มาสคอต 16 แบบไว้ในแถวเดียว กดขยายเมื่อต้องการเปลี่ยน) -->
+        <div class="rounded-[8px] bg-neutral-50 border border-neutral-200 p-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <div id="photoThumbBox" class="w-10 h-10 rounded-[6px] bg-[#46178f] text-white grid place-items-center overflow-hidden border-2 border-[#1e1b2e] shrink-0">
+                <span data-art-ui="camera" data-art-size="18" class="sqa-ico"></span>
+              </div>
+              <div class="min-w-0">
+                <div id="pickedAvPreview" class="text-xs font-extrabold text-[#333] inline-flex items-center gap-1.5 truncate"></div>
+                <div id="photoStatusText" class="text-[10px] font-bold text-neutral-500 truncate">ใช้ตัวละครหรือใส่รูปตัวเองได้</div>
+              </div>
             </div>
-            <div class="min-w-0">
-              <div class="font-display font-black text-xs text-[#333] truncate">รูปโปรไฟล์ตัวเอง</div>
-              <div id="photoStatusText" class="text-[10px] font-bold text-neutral-500 truncate">ใส่รูปถ่าย / รูปในเครื่องได้!</div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button id="toggleAvatarGridBtn" type="button" class="px-2 py-1.5 rounded-[6px] border border-neutral-300 bg-white hover:bg-neutral-100 text-[#333] font-display font-extrabold text-[11px] whitespace-nowrap">
+                เปลี่ยนตัว ▾
+              </button>
+              <label class="px-2.5 py-1.5 rounded-[6px] bg-[#1368ce] hover:brightness-110 text-white font-display font-extrabold text-[11px] cursor-pointer inline-flex items-center gap-1 whitespace-nowrap">
+                <span data-art-ui="camera" data-art-size="12" class="sqa-ico"></span>
+                <span>ใส่รูป</span>
+                <input id="avatarPhotoInput" type="file" accept="image/*" class="hidden" />
+              </label>
+              <button id="clearAvatarPhotoBtn" type="button" class="hidden px-2 py-1.5 rounded-[6px] bg-neutral-200 hover:bg-neutral-300 text-[#333] font-display font-extrabold text-[11px] whitespace-nowrap" title="กลับไปใช้มาสคอต">ลบ</button>
             </div>
           </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <label class="btn-3d k-btn-blue px-2.5 py-1.5 text-[11px] cursor-pointer inline-flex items-center gap-1 whitespace-nowrap">
-              <span data-art-ui="camera" data-art-size="13" class="sqa-ico"></span>
-              <span>ใส่รูป</span>
-              <input id="avatarPhotoInput" type="file" accept="image/*" class="hidden" />
-            </label>
-            <button id="clearAvatarPhotoBtn" type="button" class="hidden btn-3d k-btn-dark px-2 py-1.5 text-[11px] whitespace-nowrap" title="กลับไปใช้มาสคอต">ลบ</button>
+          <div id="avatarGridWrap" class="hidden pt-2.5 mt-2 border-t border-neutral-200">
+            <div id="avatarGrid" class="grid grid-cols-4 gap-2"></div>
           </div>
-        </div>
-
-        <div>
-          <div class="flex items-center justify-between mb-1.5">
-            <label class="text-[11px] font-extrabold uppercase text-neutral-500">หรือเลือกตัวละครมาสคอต</label>
-            <span id="pickedAvPreview" class="text-xs font-extrabold text-[#333] inline-flex items-center gap-1.5"></span>
-          </div>
-          <div id="avatarGrid" class="grid grid-cols-4 gap-2"></div>
         </div>
 
         <button id="joinSubmitBtn" type="submit" class="btn-3d k-btn-dark w-full py-3.5 text-lg tracking-wide">
@@ -145,11 +143,11 @@
   </main>
 
   <!-- ===================== VIEW 2: KAHOOT! MOBILE CONTROLLER ===================== -->
-  <div id="gameView" class="relative z-10 max-w-md mx-auto min-h-screen flex flex-col hidden pb-44">
-    <!-- แถบบนสีขาวสไตล์ kahoot.it (จัดสัดส่วนไม่ซ้อนทับบนจอมือถือ 320px–430px) -->
+  <div id="gameView" class="relative z-10 max-w-md mx-auto min-h-screen flex flex-col hidden pb-24">
+    <!-- แถบบนสีขาวสไตล์ kahoot.it (สะอาดตา ไม่รกบนมือถือ) -->
     <header class="sticky top-0 z-30">
-      <div class="bg-white text-[#333333] px-2 sm:px-3 py-1.5 sm:py-2 border-b-4 border-black/20 flex items-center justify-between gap-1.5 shadow-md">
-        <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+      <div class="bg-white text-[#333333] px-2.5 sm:px-3 py-2 border-b-4 border-black/20 flex items-center justify-between gap-2 shadow-md">
+        <div class="flex items-center gap-2 min-w-0 flex-1">
           <div id="hdrAvatar" class="shrink-0"></div>
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-1 min-w-0">
@@ -168,38 +166,44 @@
           <div class="bg-[#241f35] text-white rounded-[5px] px-2.5 py-1 text-right shadow-[0_2px_0_rgba(0,0,0,0.3)]">
             <div id="hdrScore" class="font-display font-black text-base sm:text-lg leading-tight tabular">0</div>
           </div>
-          <button type="button" data-fullscreen-btn class="w-8 h-8 rounded-[5px] bg-neutral-200 hover:bg-neutral-300 text-[#333] grid place-items-center" title="เปิดโหมดเต็มจอ">
-            <span data-fs-icon class="sqa-ico"></span>
+          <button id="playerAudioMenuBtn" type="button" class="w-8 h-8 rounded-[5px] bg-neutral-200 hover:bg-neutral-300 text-[#333] grid place-items-center" title="เสียง / เพลง / เต็มจอ">
+            <span data-art-ui="sliders" data-art-size="15" class="sqa-ico"></span>
           </button>
         </div>
       </div>
 
-      <!-- แถบควบคุมเสียง & เพลงประกอบ (เพิ่ม-ลดเสียงได้ทันทีทุกหน้าจอมือถือ) -->
-      <div class="bg-[#33106d] text-white px-2.5 py-1.5 border-b-2 border-black/25 flex items-center justify-between gap-2 shadow-sm">
-        <div class="flex items-center gap-1 shrink-0">
-          <button id="gameBgmBtn" type="button" class="px-2 py-1 rounded-[5px] bg-white/15 hover:bg-white/25 text-white text-[11px] font-extrabold inline-flex items-center gap-1" title="เปิด/ปิดเพลงประกอบ">
-            <span data-art-ui="music" data-art-size="13" class="sqa-ico"></span>
-            <span>เพลง</span>
-          </button>
-          <button type="button" data-bgm-next class="w-6 h-6 rounded-[5px] bg-white/15 hover:bg-white/25 text-[#ffa602] grid place-items-center shrink-0" title="เปลี่ยนเพลงถัดไป (6 สไตล์)">
-            <span data-art-ui="skipNext" data-art-size="13" class="sqa-ico"></span>
-          </button>
-          <button id="gameVoiceBtn" type="button" class="px-2 py-1 rounded-[5px] bg-white/15 hover:bg-white/25 text-white text-[11px] font-extrabold inline-flex items-center gap-1" title="เปิด/ปิดเสียงพากย์กวนๆ">
-            <span data-art-ui="mic" data-art-size="13" class="sqa-ico"></span>
-            <span>พากย์</span>
+      <!-- แถบควบคุมเสียง (ซ่อนไว้เป็นค่าเริ่มต้น เปิดเมื่อแตะปุ่มตั้งค่าเสียง) -->
+      <div id="playerAudioBar" class="hidden bg-[#33106d] text-white px-2.5 py-2 border-b-2 border-black/25 space-y-1.5 shadow-md">
+        <div class="flex items-center justify-between gap-1.5">
+          <div class="flex items-center gap-1 shrink-0">
+            <button id="gameBgmBtn" type="button" class="px-2 py-1 rounded-[5px] bg-white/15 hover:bg-white/25 text-white text-[11px] font-extrabold inline-flex items-center gap-1" title="เปิด/ปิดเพลงประกอบ">
+              <span data-art-ui="music" data-art-size="13" class="sqa-ico"></span>
+              <span>เพลง</span>
+            </button>
+            <button type="button" data-bgm-next class="w-6 h-6 rounded-[5px] bg-white/15 hover:bg-white/25 text-[#ffa602] grid place-items-center shrink-0" title="เปลี่ยนเพลงถัดไป (6 สไตล์)">
+              <span data-art-ui="skipNext" data-art-size="13" class="sqa-ico"></span>
+            </button>
+            <button id="gameVoiceBtn" type="button" class="px-2 py-1 rounded-[5px] bg-white/15 hover:bg-white/25 text-white text-[11px] font-extrabold inline-flex items-center gap-1" title="เปิด/ปิดเสียงพากย์กวนๆ">
+              <span data-art-ui="mic" data-art-size="13" class="sqa-ico"></span>
+              <span>พากย์</span>
+            </button>
+          </div>
+          <button type="button" data-fullscreen-btn class="px-2 py-1 rounded-[5px] bg-white/15 hover:bg-white/25 text-white text-[11px] font-extrabold inline-flex items-center gap-1" title="เปิดโหมดเต็มจอ">
+            <span data-fs-icon class="sqa-ico"></span>
+            <span>เต็มจอ</span>
           </button>
         </div>
-        <div class="flex items-center gap-1 flex-1 justify-end min-w-0">
+        <div class="flex items-center gap-1.5">
           <button id="gameMuteBtn" type="button" data-vol-mute class="w-6 h-6 rounded-[4px] bg-white/15 hover:bg-white/25 text-white grid place-items-center shrink-0" title="เปิด/ปิดเสียง"></button>
           <button type="button" data-vol-down class="w-6 h-6 rounded-[4px] bg-white/15 hover:bg-white/25 text-white grid place-items-center shrink-0" title="ลดเสียง">
             <span data-art-ui="minus" data-art-size="13" class="sqa-ico"></span>
           </button>
-          <input type="range" min="0" max="100" step="5" value="75" data-vol-slider aria-label="ระดับเสียง" class="vol-range w-16 sm:w-20 shrink" />
+          <input type="range" min="0" max="100" step="5" value="75" data-vol-slider aria-label="ระดับเสียง" class="vol-range flex-1" />
           <button type="button" data-vol-up class="w-6 h-6 rounded-[4px] bg-white/15 hover:bg-white/25 text-white grid place-items-center shrink-0" title="เพิ่มเสียง">
             <span data-art-ui="plus" data-art-size="13" class="sqa-ico"></span>
           </button>
           <span data-vol-label class="font-display font-black text-[11px] text-[#ffa602] w-8 text-right tabular shrink-0">75%</span>
-          <button type="button" data-vol-mixer class="w-6 h-6 rounded-[4px] bg-[#ffa602] text-[#1e1b2e] grid place-items-center shrink-0 shadow-[0_2px_0_#9c7200]" title="ปรับเสียงแยกช่อง (เพลง / เอฟเฟกต์ / พากย์)">
+          <button type="button" data-vol-mixer class="w-6 h-6 rounded-[4px] bg-[#ffa602] text-[#1e1b2e] grid place-items-center shrink-0 shadow-[0_2px_0_#9c7200]" title="ปรับเสียงแยกช่อง">
             <span data-art-ui="sliders" data-art-size="13" class="sqa-ico"></span>
           </button>
         </div>
@@ -257,16 +261,18 @@
             <span id="progressText" class="px-2.5 py-0.5 rounded-[4px] bg-[#333] text-white text-xs font-extrabold">0 / 36</span>
           </div>
 
-          <div class="grid grid-cols-1 gap-2">
+          <div class="space-y-1.5">
             <button id="openScannerBtn" class="btn-3d k-btn-blue w-full py-3.5 px-4 text-base flex items-center justify-center gap-2">
               <span data-art-ui="qr" data-art-size="19" class="sqa-ico"></span>
               <span>สแกน QR Code การ์ดคำถาม</span>
             </button>
-            <label class="btn-3d k-btn-white border-2 border-neutral-300 w-full py-2.5 px-3 text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer">
-              <span data-art-ui="camera" data-art-size="16" class="sqa-ico text-[#46178f]"></span>
-              <span>ถ่ายรูป QR การ์ด (ใช้ได้ใน LINE / กล้องสดไม่ติด)</span>
-              <input id="qrFileInput" type="file" accept="image/*" capture="environment" class="hidden" />
-            </label>
+            <div class="text-center">
+              <label class="text-[11px] font-extrabold text-[#1368ce] hover:underline cursor-pointer inline-flex items-center gap-1">
+                <span data-art-ui="camera" data-art-size="12" class="sqa-ico"></span>
+                <span>กล้องสดไม่ติด? ถ่ายรูป QR จากเครื่องแทน</span>
+                <input id="qrFileInput" type="file" accept="image/*" capture="environment" class="hidden" />
+              </label>
+            </div>
           </div>
           <div id="qrFileDecoder" class="hidden"></div>
 
@@ -316,21 +322,21 @@
           </details>
         </div>
 
-        <!-- แถบส่งสติกเกอร์เชียร์ขึ้นจอใหญ่ครู! (ลดความน่าเบื่อ คุยกับจอครูได้สดๆ) -->
-        <div class="k-panel px-3 py-2 flex items-center justify-between gap-2">
-          <span class="text-[11px] font-extrabold text-white/85 whitespace-nowrap">ส่งเชียร์ขึ้นจอครู:</span>
+        <!-- แถบส่งสติกเกอร์เชียร์ขึ้นจอใหญ่ครู (ขนาดกะทัดรัด) -->
+        <div class="flex items-center justify-between gap-2 px-1">
+          <span class="text-[11px] font-extrabold text-white/75 whitespace-nowrap">ส่งเชียร์ขึ้นจอครู:</span>
           <div class="flex items-center gap-1.5">
-            <button type="button" data-react="fire" class="btn-3d bg-[#46178f] hover:bg-[#5c24b8] w-10 h-9 grid place-items-center" title="ไฟลุก!">
-              <span data-art-hero="reactFire" data-art-size="24" class="sqa-ico"></span>
+            <button type="button" data-react="fire" class="w-9 h-8 rounded-[6px] bg-white/10 hover:bg-white/20 grid place-items-center transition" title="ไฟลุก!">
+              <span data-art-hero="reactFire" data-art-size="22" class="sqa-ico"></span>
             </button>
-            <button type="button" data-react="laugh" class="btn-3d bg-[#46178f] hover:bg-[#5c24b8] w-10 h-9 grid place-items-center" title="ฮามาก!">
-              <span data-art-hero="reactLaugh" data-art-size="24" class="sqa-ico"></span>
+            <button type="button" data-react="laugh" class="w-9 h-8 rounded-[6px] bg-white/10 hover:bg-white/20 grid place-items-center transition" title="ฮามาก!">
+              <span data-art-hero="reactLaugh" data-art-size="22" class="sqa-ico"></span>
             </button>
-            <button type="button" data-react="clap" class="btn-3d bg-[#46178f] hover:bg-[#5c24b8] w-10 h-9 grid place-items-center" title="ปรบมือ!">
-              <span data-art-hero="reactClap" data-art-size="24" class="sqa-ico"></span>
+            <button type="button" data-react="clap" class="w-9 h-8 rounded-[6px] bg-white/10 hover:bg-white/20 grid place-items-center transition" title="ปรบมือ!">
+              <span data-art-hero="reactClap" data-art-size="22" class="sqa-ico"></span>
             </button>
-            <button type="button" data-react="shock" class="btn-3d bg-[#46178f] hover:bg-[#5c24b8] w-10 h-9 grid place-items-center" title="ช็อก!">
-              <span data-art-hero="reactShock" data-art-size="24" class="sqa-ico"></span>
+            <button type="button" data-react="shock" class="w-9 h-8 rounded-[6px] bg-white/10 hover:bg-white/20 grid place-items-center transition" title="ช็อก!">
+              <span data-art-hero="reactShock" data-art-size="22" class="sqa-ico"></span>
             </button>
           </div>
         </div>
@@ -407,10 +413,10 @@
       </section>
     </main>
 
-    <!-- BOTTOM 9-ITEM KAHOOT BLOCK DOCK (แถบไอเทม 9 ชนิด 3x3 พร้อมเวกเตอร์คมชัด!) -->
+    <!-- BOTTOM SMART ITEM DOCK (แสดงเฉพาะไอเทมที่มีจริง กดขยายดูครบ 9 ชนิดได้) -->
     <nav class="fixed bottom-0 left-0 right-0 z-40 px-2 pb-1.5 pt-1 pointer-events-none">
       <div class="max-w-md mx-auto bg-[#25076b] border-2 border-white/15 rounded-[8px] p-1.5 shadow-[0_-4px_0_rgba(0,0,0,0.28)] pointer-events-auto">
-        <div id="itemDock" class="grid grid-cols-3 gap-1.5"></div>
+        <div id="itemDock"></div>
       </div>
     </nav>
   </div>
