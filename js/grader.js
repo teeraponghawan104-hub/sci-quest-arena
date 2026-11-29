@@ -100,6 +100,7 @@ const Grader = (() => {
     // (3) บทลงโทษ
     let penalty = '';
     if (dice(a, normalize(q.q)) > .75) { score *= .3; penalty = 'copy'; }
+    if (q.hint && dice(a, normalize(q.hint)) > .75) { score *= .3; penalty = 'copy_hint'; }
     if (q.anti && q.anti.some(x => a.includes(normalize(x)))) { score *= .4; penalty = 'anti'; }
 
     return out(score, { kwScore, textSim, penalty });

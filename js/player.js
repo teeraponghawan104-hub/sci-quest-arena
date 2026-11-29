@@ -1107,6 +1107,50 @@
     leaveRoomToLogin('ออกจากห้องชั่วคราวแล้ว — ถ้าเกมยังไม่จบ กรอก PIN เดิมกลับมาคะแนนยังอยู่ครบ!', true);
   });
 
+  let hintExtraRevealed = false;
+  let hintBoostWords = null;
+  const thGraphemeSeg = (typeof Intl !== 'undefined' && Intl.Segmenter)
+    ? new Intl.Segmenter('th', { granularity: 'grapheme' }) : null;
+
+  function maskKeywordHint(word) {
+    const s = String(word || '').trim();
+    if (!s) return '';
+    const segs = thGraphemeSeg
+      ? Array.from(thGraphemeSeg.segment(s), x => x.segment)
+      : (s.match(/[\u0E40-\u0E44]?[\u0E01-\u0E2E][\u0E30-\u0E3A\u0E47-\u0E4E]*|./g) || [s]);
+    if (segs.length <= 2) return segs[0] + '•••';
+    const keep = Math.max(2, Math.ceil(segs.length * 0.5));
+    return segs.slice(0, keep).join('') + '•••';
+  }
+
+  function renderQuestionHint() {
+    if (!currentQ || !el.hintBox) return;
+    const q = currentQ;
+    const needCount = q.need || (q.kw.length >= 4 ? q.kw.length - 1 : q.kw.length);
+    const boostSet = new Set(hintBoostWords || []);
+    const chipsHtml = q.kw.map((g, idx) => {
+      const w = g[0] || '';
+      const unmasked = boostSet.has(w) || (hintExtraRevealed && idx === 0);
+      return unmasked
+        ? `<span class="px-2 py-0.5 rounded-[4px] bg-[#dcfce7] border border-[#16a34a]/40 text-[#166534] font-extrabold">"${esc(w)}"</span>`
+        : `<span class="px-2 py-0.5 rounded-[4px] bg-white border border-[#f59e0b]/40 text-[#92400e] font-bold">${esc(maskKeywordHint(w))}</span>`;
+    }).join('');
+    const boostBanner = hintBoostWords
+      ? `<div class="inline-flex items-center gap-1 font-extrabold text-[#198038]">${itemIconHtml('boost', 15)}<span>น้ำยาวิทย์ส่องคำสำคัญให้แล้ว:</span></div>`
+      : '';
+    const moreBtn = (!hintExtraRevealed && !hintBoostWords && q.kw.length > 0)
+      ? `<div><button type="button" data-reveal-more-hint="1" class="text-[11px] font-extrabold text-[#1368ce] hover:underline">ยังนึกคำไม่ออก? แง้มคำสำคัญให้ 1 คำ</button></div>`
+      : '';
+    el.hintBox.innerHTML = `
+      ${boostBanner}
+      <div class="font-bold text-[#78350f]"><span class="font-extrabold text-[#b45309]">แนวทางคิด:</span> ${esc(q.hint || `ลองนึกถึงประเด็นสำคัญ ${needCount} ส่วนที่เกี่ยวข้องกับคำถามนี้`)}</div>
+      <div class="flex flex-wrap items-center gap-1 pt-1.5 border-t border-[#f59e0b]/25">
+        <span class="text-[11px] font-extrabold text-[#92400e]">คำขึ้นต้นช่วยนึก (ครบ ≥${needCount} ประเด็น):</span>
+        ${chipsHtml}
+      </div>
+      ${moreBtn}`;
+  }
+
   function openQuestion(rawCode) {
     const code = normCode(rawCode);
     const q = code && QUESTION_MAP[code];
@@ -1138,9 +1182,11 @@
     el.qFilmBadge.innerHTML = `${filmIconHtml(q.film, 16)}<span>${esc(f.short)}</span>`;
     el.qText.textContent = q.q;
 
-    const needCount = q.need || (q.kw.length >= 4 ? q.kw.length - 1 : q.kw.length);
+    hintExtraRevealed = false;
+    hintBoostWords = null;
     el.hintBox.classList.add('hidden');
-    el.hintBox.textContent = `คำตอบนี้มีแนวคิดสำคัญทั้งหมด ${q.kw.length} ประเด็น ลองอธิบายให้ครบอย่างน้อย ${needCount} ประเด็นด้วยภาษาของคุณเองนะ!`;
+    if ($('hintToggleLabel')) $('hintToggleLabel').textContent = 'ดูคำใบ้ช่วยคิด';
+    renderQuestionHint();
 
     el.answerInput.value = '';
     el.answerInput.disabled = false;
@@ -1166,7 +1212,15 @@
   el.nextCardBtn.addEventListener('click', backToScan);
   el.hintToggleBtn.addEventListener('click', () => {
     SFX.click();
-    el.hintBox.classList.toggle('hidden');
+    const isNowHidden = el.hintBox.classList.toggle('hidden');
+    if ($('hintToggleLabel')) $('hintToggleLabel').textContent = isNowHidden ? 'ดูคำใบ้ช่วยคิด' : 'ซ่อนคำใบ้';
+  });
+  el.hintBox?.addEventListener('click', e => {
+    const revBtn = e.target && e.target.closest ? e.target.closest('[data-reveal-more-hint]') : null;
+    if (!revBtn) return;
+    SFX.pop();
+    hintExtraRevealed = true;
+    renderQuestionHint();
   });
 
   el.cardCodeForm.addEventListener('submit', e => {
@@ -1307,7 +1361,9 @@
         bump(el.gradeResult, 'shake');
         await Sync.transact(r => { if (r) Game.resetStreak(r, myId); return r; });
         el.gradeOutcomeBox.className = 'rounded-[4px] p-3 text-sm bg-[#e21b3c] text-white font-extrabold';
-        el.gradeOutcomeBox.textContent = 'ความแม่นยำยังไม่ถึง 25% — ลองอธิบายเหตุผลให้ชัดเจนขึ้นแล้วส่งใหม่ได้เลย!';
+        el.gradeOutcomeBox.textContent = 'ความแม่นยำยังไม่ถึง 25% — ลองดูคำใบ้ด้านบนแล้วอธิบายเพิ่มอีกนิดนะ!';
+        el.hintBox.classList.remove('hidden');
+        if ($('hintToggleLabel')) $('hintToggleLabel').textContent = 'ซ่อนคำใบ้';
         return;
       }
 
@@ -1549,10 +1605,11 @@
       SFX.potion();
       SFX.announce('boost', { a: me.name, pts: res.pts });
       if (currentQ && !el.questionPanel.classList.contains('hidden')) {
-        const kwHints = currentQ.kw.slice(0, 2).map(g => `"${g[0]}"`).join(', ');
+        hintBoostWords = currentQ.kw.slice(0, 2).map(g => g[0]);
+        renderQuestionHint();
         el.hintBox.classList.remove('hidden');
-        el.hintBox.innerHTML = `<span class="inline-flex items-center gap-1 font-bold text-[#198038]">${itemIconHtml('boost', 16)}<span>น้ำยาวิทย์ส่องพบคำสำคัญฟรี:</span></span> ลองใส่คำว่า <b>${esc(kwHints)}</b> ในคำตอบของคุณได้เลย!`;
-        toast(`${itemIconHtml('boost', 18)}<span>ดื่มน้ำยาวิทย์! รับ +${res.pts} แต้ม & เปิดคำใบ้แล้ว!</span>`, 'success', 3200);
+        if ($('hintToggleLabel')) $('hintToggleLabel').textContent = 'ซ่อนคำใบ้';
+        toast(`${itemIconHtml('boost', 18)}<span>ดื่มน้ำยาวิทย์! รับ +${res.pts} แต้ม &amp; เปิดคำใบ้แล้ว!</span>`, 'success', 3200);
       } else {
         toast(`${itemIconHtml('boost', 18)}<span>ดื่มน้ำยาวิทย์! รับฟรี +${res.pts} แต้มทันที!</span>`, 'success');
       }
