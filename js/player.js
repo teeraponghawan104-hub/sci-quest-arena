@@ -1994,15 +1994,34 @@
   let bossMyLocalDmg = 0;
   let bossWaveNum = 1;
   let currentBossQ = null;
+  let playerBossActionTimer = null;
   const bossSeenQ = new Set();
 
-  function spawnPlayerBossDmgPop(dmg, crit) {
+  function playPlayerBossAction(cls, durationMs) {
     const sprite = $('playerBossArt');
-    if (sprite) {
-      sprite.classList.remove('boss-hit');
-      void sprite.offsetWidth;
-      sprite.classList.add('boss-hit');
-    }
+    if (!sprite) return;
+    if (playerBossActionTimer) { clearTimeout(playerBossActionTimer); playerBossActionTimer = null; }
+    sprite.classList.remove('boss-lunge', 'boss-hit', 'boss-spawn');
+    void sprite.offsetWidth;
+    sprite.classList.add(cls);
+    playerBossActionTimer = setTimeout(() => {
+      sprite.classList.remove(cls);
+      playerBossActionTimer = null;
+    }, durationMs);
+  }
+
+  function spawnPlayerBossFx(cls, durationMs) {
+    const layer = $('playerBossDmgPop');
+    if (!layer) return;
+    const fx = document.createElement('div');
+    fx.className = cls;
+    layer.appendChild(fx);
+    setTimeout(() => fx.remove(), durationMs);
+  }
+
+  function spawnPlayerBossDmgPop(dmg, crit) {
+    playPlayerBossAction('boss-hit', 460);
+    spawnPlayerBossFx(crit ? 'boss-slash-fx boss-slash-crit' : 'boss-slash-fx', 380);
     const layer = $('playerBossDmgPop');
     if (!layer) return;
     const pop = document.createElement('div');
@@ -2106,13 +2125,9 @@
       if (calc.dmg <= 0) {
         SFX.wrong();
         SFX.announce('bossCounter');
-        // บอสสวนกลับทันทีเมื่อตอบพลาด! (-25 แต้ม + แอนิเมชันบอสพุ่งโจมตี)
-        const bSprite = $('playerBossArt');
-        if (bSprite) {
-          bSprite.classList.remove('boss-lunge', 'boss-hit');
-          void bSprite.offsetWidth;
-          bSprite.classList.add('boss-lunge');
-        }
+        // บอสสวนกลับทันทีเมื่อตอบพลาด! (-25 แต้ม + แอนิเมชันบอสพุ่งโจมตี + Shockwave!)
+        playPlayerBossAction('boss-lunge', 720);
+        spawnPlayerBossFx('boss-shockwave-fx', 650);
         const bCard = $('playerBossCard');
         if (bCard) bump(bCard, 'shake');
         let counterRes = null;
@@ -2202,8 +2217,14 @@
 
     const card = $('playerBossCard');
     const hdr = $('playerBossHeader');
-    if (card) card.style.borderColor = b.status === 'defeated' ? '#facc15' : meta.color;
-    if (hdr) hdr.style.background = `radial-gradient(circle at 25% 45%, ${meta.color}77 0%, #1c074a 60%, #10032b 100%)`;
+    const isEnraged = b.status === 'active' && pct <= 35;
+    if (card) card.style.borderColor = b.status === 'defeated' ? '#facc15' : (isEnraged ? '#fde047' : meta.color);
+    if (hdr) {
+      hdr.style.background = `radial-gradient(circle at 25% 45%, ${meta.color}77 0%, #1c074a 60%, #10032b 100%)`;
+      hdr.style.setProperty('--boss-color', meta.color);
+      hdr.style.setProperty('--boss-glow', meta.color + '77');
+      hdr.style.setProperty('--boss-spd', isEnraged ? '0.52' : '1');
+    }
 
     const artEl = $('playerBossArt');
     if (artEl && playerBossArtKey !== `${b.key}_${b.status}`) {
@@ -2211,6 +2232,7 @@
       artEl.innerHTML = b.status === 'defeated'
         ? heroIconHtml('trophy', 88, 'crown-float')
         : bossArtHtml(b.key, 108);
+      if (b.status === 'active') playPlayerBossAction('boss-spawn', 660);
     }
 
     $('playerBossName').textContent = meta.name;

@@ -523,14 +523,39 @@
   let lastBossHitRenderId = '';
   let lastBossAttackRenderId = '';
   let bossEnragedAnnouncedId = '';
+  let bossActionTimer = null;
   const seenBossHitIds = new Set();
 
-  function triggerBossLungeVisual() {
+  function playHostBossAction(cls, durationMs) {
     const sprite = $('hostBossArt');
     if (!sprite) return;
-    sprite.classList.remove('boss-lunge', 'boss-hit');
+    if (bossActionTimer) { clearTimeout(bossActionTimer); bossActionTimer = null; }
+    sprite.classList.remove('boss-lunge', 'boss-hit', 'boss-spawn');
     void sprite.offsetWidth;
-    sprite.classList.add('boss-lunge');
+    sprite.classList.add(cls);
+    bossActionTimer = setTimeout(() => {
+      sprite.classList.remove(cls);
+      bossActionTimer = null;
+    }, durationMs);
+  }
+
+  function spawnBossPortalFx(layer, cls, durationMs) {
+    if (!layer) return;
+    const fx = document.createElement('div');
+    fx.className = cls;
+    layer.appendChild(fx);
+    setTimeout(() => fx.remove(), durationMs);
+  }
+
+  function triggerBossLungeVisual() {
+    playHostBossAction('boss-lunge', 720);
+    spawnBossPortalFx($('hostBossDmgLayer'), 'boss-shockwave-fx', 650);
+    const stage = $('activeBossStage');
+    if (stage) {
+      stage.classList.remove('boss-charging');
+      bump(stage, 'shake');
+    }
+    $('hostBossArt')?.classList.remove('boss-charging');
   }
 
   async function fireBossAttackNow() {
@@ -549,6 +574,8 @@
       if (res && res.affected && res.affected.length) {
         triggerBossLungeVisual();
         res.affected.forEach(p => Sync.sendDirectPlayer(p.id, p));
+      } else {
+        triggerBossLungeVisual();
       }
     } finally {
       bossAttackBusy = false;
@@ -557,12 +584,8 @@
 
   function spawnBossDmgPopup(hit) {
     const layer = $('hostBossDmgLayer');
-    const sprite = $('hostBossArt');
-    if (sprite) {
-      sprite.classList.remove('boss-hit');
-      void sprite.offsetWidth;
-      sprite.classList.add('boss-hit');
-    }
+    playHostBossAction('boss-hit', 460);
+    spawnBossPortalFx(layer, hit && hit.crit ? 'boss-slash-fx boss-slash-crit' : 'boss-slash-fx', 380);
     if (!layer || !hit) return;
     const pop = document.createElement('div');
     pop.className = 'boss-dmg-pop';
@@ -612,6 +635,10 @@
     stage.style.setProperty('--boss-color', meta.color);
     stage.style.setProperty('--boss-glow', meta.color + '77');
     stage.classList.remove('hidden', 'boss-enraged', 'boss-defeated');
+    if (b.status !== 'active') {
+      stage.classList.remove('boss-charging');
+      $('hostBossArt')?.classList.remove('boss-charging');
+    }
     if (isEnraged) {
       stage.classList.add('boss-enraged');
       if (bossEnragedAnnouncedId !== b.id) {
@@ -627,6 +654,7 @@
       artEl.innerHTML = b.status === 'defeated'
         ? `<div class="relative flex flex-col items-center">${heroIconHtml('trophy', 124, 'crown-float')}<span class="mt-1 px-3 py-0.5 rounded-full bg-[#facc15] text-[#1e1b2e] font-display font-black text-xs shadow">DEFEATED!</span></div>`
         : bossArtHtml(b.key, 196);
+      if (b.status === 'active') playHostBossAction('boss-spawn', 660);
     }
 
     if (b.lastHit && b.lastHit.id && b.lastHit.id !== lastBossHitRenderId) {
@@ -922,6 +950,9 @@
         if (cSec) {
           const leftS = Math.max(0, Math.ceil((chargeMax - bossChargeMs) / 1000));
           cSec.textContent = leftS <= 3 ? `เตรียมปล่อยท่าไม้ตายใน ${leftS} วิ!` : `โจมตีในอีก ${leftS} วิ`;
+          const isCharging = leftS <= 3 && bossChargeMs < chargeMax;
+          $('activeBossStage')?.classList.toggle('boss-charging', isCharging);
+          $('hostBossArt')?.classList.toggle('boss-charging', isCharging);
         }
         if (bossChargeMs >= chargeMax) {
           fireBossAttackNow();
@@ -1835,8 +1866,8 @@
       const f = FILMS[b.film] || FILMS.f1;
       return `
         <button type="button" data-summon-boss="${b.key}" class="boss-card-pick p-3.5 text-left flex items-center gap-3">
-          <div class="w-24 h-24 rounded-[8px] flex items-center justify-center shrink-0" style="background:radial-gradient(circle,${b.color}66 0%,#12042e 80%);border:2px solid ${b.color}">
-            ${bossArtHtml(b.key, 92)}
+          <div class="w-24 h-24 rounded-[8px] flex items-center justify-center shrink-0 overflow-visible" style="background:radial-gradient(circle,${b.color}66 0%,#12042e 80%);border:2px solid ${b.color}">
+            <div class="boss-sprite">${bossArtHtml(b.key, 92)}</div>
           </div>
           <div class="min-w-0 flex-1 space-y-1">
             <div class="flex items-center gap-1.5 flex-wrap">

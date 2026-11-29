@@ -660,33 +660,187 @@ html, body {
   animation: reactFloatUp 2.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-/* ---------- ระบบ Co-Op Boss Raid (บอสคำถามยักษ์ประจำห้อง!) ---------- */
+/* ---------- ระบบ Co-Op Boss Raid (บอสคำถามยักษ์ประจำห้อง — Articulated 60fps Animation!) ---------- */
 @keyframes bossFloat {
-  0%, 100% { transform: translateY(0) scale(1); }
-  50% { transform: translateY(-9px) scale(1.02); }
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-1.6deg) scale(1); }
+  25%      { transform: translate3d(3px, -7px, 0) rotate(0.8deg) scale(1.02); }
+  50%      { transform: translate3d(0, -12px, 0) rotate(1.8deg) scale(1.03); }
+  75%      { transform: translate3d(-3px, -5px, 0) rotate(-0.6deg) scale(1.015); }
+}
+@keyframes bossSpawnIn {
+  0%   { transform: translateY(-48px) scale(0.35) rotate(-8deg); opacity: 0; filter: brightness(2.4); }
+  62%  { transform: translateY(8px) scale(1.12) rotate(3deg); opacity: 1; filter: brightness(1.3); }
+  82%  { transform: translateY(-4px) scale(0.96) rotate(-1deg); }
+  100% { transform: translateY(0) scale(1) rotate(0); opacity: 1; filter: brightness(1); }
 }
 @keyframes bossHitRecoil {
-  0% { transform: scale(1) rotate(0); filter: brightness(1); }
-  20% { transform: scale(0.91) rotate(-5deg); filter: brightness(2.1) drop-shadow(0 0 18px #fde047); }
-  55% { transform: scale(1.05) rotate(3deg); filter: brightness(1.3); }
-  100% { transform: scale(1) rotate(0); filter: brightness(1); }
+  0%   { transform: translate3d(0, 0, 0) scale(1) rotate(0); filter: brightness(1); }
+  16%  { transform: translate3d(10px, -6px, 0) scale(0.88, 1.08) rotate(7deg); filter: brightness(2.4) saturate(1.4) drop-shadow(0 0 22px #fde047); }
+  38%  { transform: translate3d(-7px, 3px, 0) scale(1.07, 0.94) rotate(-5deg); filter: brightness(1.55) drop-shadow(0 0 14px #f97316); }
+  68%  { transform: translate3d(3px, -2px, 0) scale(0.98) rotate(2deg); filter: brightness(1.15); }
+  100% { transform: translate3d(0, 0, 0) scale(1) rotate(0); filter: brightness(1); }
+}
+@keyframes bossLunge {
+  0%   { transform: translate3d(0, 0, 0) scale(1) rotate(0); filter: brightness(1); }
+  18%  { transform: translate3d(-12px, -6px, 0) scale(0.92, 1.06) rotate(-8deg); filter: brightness(1.35) drop-shadow(0 0 18px #facc15); }
+  42%  { transform: translate3d(18px, 6px, 0) scale(1.24, 0.92) rotate(6deg); filter: brightness(2.0) drop-shadow(0 0 34px #e21b3c); }
+  65%  { transform: translate3d(6px, -2px, 0) scale(1.1) rotate(-3deg); filter: brightness(1.45) drop-shadow(0 0 20px #fde047); }
+  100% { transform: translate3d(0, 0, 0) scale(1) rotate(0); filter: brightness(1); }
+}
+@keyframes bossChargeTremble {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1.04); filter: drop-shadow(0 0 14px #fde047); }
+  20%      { transform: translate3d(-3px, 2px, 0) scale(1.07); filter: brightness(1.25) drop-shadow(0 0 22px #f97316); }
+  40%      { transform: translate3d(3px, -2px, 0) scale(1.05); filter: brightness(1.35) drop-shadow(0 0 26px #e21b3c); }
+  60%      { transform: translate3d(-2px, -2px, 0) scale(1.08); filter: brightness(1.28) drop-shadow(0 0 22px #fde047); }
+  80%      { transform: translate3d(3px, 2px, 0) scale(1.06); filter: brightness(1.4) drop-shadow(0 0 28px #e21b3c); }
+}
+@keyframes bossPortalSpin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+@keyframes bossGroundShadow {
+  0%, 100% { transform: translateX(-50%) scaleX(1) scaleY(1); opacity: 0.6; }
+  50%      { transform: translateX(-50%) scaleX(0.78) scaleY(0.82); opacity: 0.35; }
+}
+@keyframes bossSlashAnim {
+  0%   { transform: translate(-50%, -50%) rotate(-32deg) scaleX(0.15) scaleY(0.4); opacity: 0; }
+  24%  { transform: translate(-50%, -50%) rotate(-32deg) scaleX(1.15) scaleY(1.1); opacity: 1; }
+  100% { transform: translate(-50%, -50%) rotate(-32deg) scaleX(1.35) scaleY(0.12); opacity: 0; }
+}
+@keyframes bossShockwaveAnim {
+  0%   { transform: translate(-50%, -50%) scale(0.28); opacity: 0.95; border-width: 8px; }
+  100% { transform: translate(-50%, -50%) scale(2.15); opacity: 0; border-width: 2px; }
 }
 @keyframes bossEnragePulse {
-  0%, 100% { box-shadow: 0 6px 0 #140433, 0 0 0 0 rgba(226, 27, 60, 0.5); }
-  50% { box-shadow: 0 6px 0 #140433, 0 0 28px 6px rgba(226, 27, 60, 0.65); }
+  0%, 100% { box-shadow: 0 6px 0 #140433, 0 0 0 0 rgba(226, 27, 60, 0.55); }
+  50%      { box-shadow: 0 6px 0 #140433, 0 0 32px 8px rgba(250, 204, 21, 0.65); }
 }
 @keyframes bossDmgPop {
-  0% { transform: translate(-50%, 0) scale(0.55); opacity: 0; }
-  18% { transform: translate(-50%, -18px) scale(1.16); opacity: 1; }
-  80% { transform: translate(-50%, -62px) scale(1); opacity: 0.96; }
+  0%   { transform: translate(-50%, 0) scale(0.55); opacity: 0; }
+  18%  { transform: translate(-50%, -18px) scale(1.18); opacity: 1; }
+  80%  { transform: translate(-50%, -62px) scale(1); opacity: 0.96; }
   100% { transform: translate(-50%, -86px) scale(0.88); opacity: 0; }
 }
 @keyframes bossHpStripes {
   from { background-position: 0 0; }
-  to { background-position: 40px 0; }
+  to   { background-position: 40px 0; }
+}
+
+/* --- Articulated SVG Part Keyframes (All 4 Bosses!) --- */
+@keyframes bossDashFlow {
+  from { stroke-dashoffset: 0; }
+  to   { stroke-dashoffset: -112; }
+}
+@keyframes bossDashFlowRev {
+  from { stroke-dashoffset: 0; }
+  to   { stroke-dashoffset: 96; }
+}
+@keyframes bossSpin360 {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+@keyframes bossWingFlapL {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  50%      { transform: rotate(-11deg) translateY(-4px); }
+}
+@keyframes bossWingFlapR {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  50%      { transform: rotate(11deg) translateY(-4px); }
+}
+@keyframes bossGlitchBody {
+  0%, 86%, 100% { transform: translate(0, 0); }
+  88%           { transform: translate(-3px, 1px); }
+  90%           { transform: translate(3px, -1px); }
+  92%           { transform: translate(-2px, 0); }
+  94%           { transform: translate(0, 0); }
+}
+@keyframes bossEyeScan {
+  0%, 18%  { transform: translateX(0) scale(1); }
+  30%, 44% { transform: translateX(-8px) scale(1.06, 0.96); }
+  54%, 64% { transform: translateX(0) scale(1.1); }
+  74%, 88% { transform: translateX(8px) scale(1.06, 0.96); }
+  100%     { transform: translateX(0) scale(1); }
+}
+@keyframes bossBlink {
+  0%, 44%, 49%, 92%, 97%, 100% { transform: scaleY(1); }
+  46.5%, 94.5%                 { transform: scaleY(0.12); }
+}
+@keyframes bossCrownHover {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50%      { transform: translateY(-5px) rotate(-2deg); }
+}
+@keyframes bossSparkCrackle {
+  0%, 100% { transform: scale(0.88) rotate(-4deg); opacity: 0.55; }
+  25%      { transform: scale(1.16) rotate(5deg); opacity: 1; }
+  45%      { transform: scale(0.92) rotate(-2deg); opacity: 0.7; }
+  70%      { transform: scale(1.12) rotate(3deg); opacity: 1; }
+}
+@keyframes bossCubeBob {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50%      { transform: translateY(-9px) rotate(18deg); }
+}
+@keyframes bossThrusterBurn {
+  0%, 100% { transform: scaleY(0.88) scaleX(0.95); opacity: 0.78; }
+  50%      { transform: scaleY(1.18) scaleX(1.08); opacity: 1; }
+}
+@keyframes bossScanFlicker {
+  0%, 100% { transform: translateY(-3px); opacity: 0.35; }
+  50%      { transform: translateY(4px); opacity: 0.95; }
+}
+@keyframes bossMouthPulse {
+  0%, 100% { transform: scaleY(0.88); opacity: 0.85; }
+  50%      { transform: scaleY(1.22); opacity: 1; }
+}
+@keyframes bossHaloTilt {
+  0%, 100% { transform: translateY(0) rotate(-3.5deg); }
+  50%      { transform: translateY(-6px) rotate(3.5deg); }
+}
+@keyframes bossHeartbeat {
+  0%, 100% { transform: scale(1); }
+  14%      { transform: scale(1.17); }
+  26%      { transform: scale(1.01); }
+  38%      { transform: scale(1.12); }
+  54%      { transform: scale(1); }
+}
+@keyframes bossEkgSweep {
+  0%   { stroke-dashoffset: 64; opacity: 0.4; }
+  45%  { stroke-dashoffset: 0; opacity: 1; }
+  85%  { stroke-dashoffset: -64; opacity: 0.9; }
+  100% { stroke-dashoffset: -64; opacity: 0.25; }
+}
+@keyframes bossStarTwinkle {
+  0%, 100% { transform: translateY(0) scale(0.84) rotate(0deg); opacity: 0.65; }
+  50%      { transform: translateY(-7px) scale(1.18) rotate(22deg); opacity: 1; }
+}
+@keyframes bossBassThump {
+  0%, 100% { transform: scale(1); }
+  18%      { transform: scale(1.11); }
+  36%      { transform: scale(0.96); }
+  52%      { transform: scale(1.05); }
+}
+@keyframes bossSonicWaveL {
+  0%   { transform: translateX(4px) scale(0.92); opacity: 0.25; }
+  45%  { transform: translateX(-4px) scale(1.05); opacity: 1; }
+  100% { transform: translateX(-11px) scale(1.12); opacity: 0.12; }
+}
+@keyframes bossSonicWaveR {
+  0%   { transform: translateX(-4px) scale(0.92); opacity: 0.25; }
+  45%  { transform: translateX(4px) scale(1.05); opacity: 1; }
+  100% { transform: translateX(11px) scale(1.12); opacity: 0.12; }
+}
+@keyframes bossEqBounce {
+  0%, 100% { transform: scaleY(0.32); }
+  35%      { transform: scaleY(1.08); }
+  65%      { transform: scaleY(0.55); }
+  82%      { transform: scaleY(0.95); }
+}
+@keyframes bossLaserPulse {
+  0%, 100% { opacity: 0.85; transform: scale(1); }
+  50%      { opacity: 1; transform: scale(1.06); }
 }
 
 .boss-arena-stage {
+  --boss-spd: 1;
   position: relative;
   overflow: hidden;
   border-radius: 10px;
@@ -694,7 +848,12 @@ html, body {
   border: 3px solid var(--boss-color, #e21b3c);
   box-shadow: 0 6px 0 #140433, inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
+.boss-arena-stage.boss-charging {
+  --boss-spd: 0.62;
+  border-color: #facc15;
+}
 .boss-arena-stage.boss-enraged {
+  --boss-spd: 0.52;
   border-color: #fde047;
   animation: bossEnragePulse 1.1s ease-in-out infinite;
 }
@@ -707,24 +866,235 @@ html, body {
   background: radial-gradient(circle, var(--boss-glow, rgba(226, 27, 60, 0.48)) 0%, rgba(16, 3, 43, 0.55) 66%, transparent 74%);
   border-radius: 9999px;
 }
+.boss-portal::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 9999px;
+  border: 3px dashed var(--boss-color, #e21b3c);
+  opacity: 0.52;
+  pointer-events: none;
+  animation: bossPortalSpin calc(11s * var(--boss-spd, 1)) linear infinite;
+}
+.boss-portal::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 68%;
+  height: 16px;
+  border-radius: 9999px;
+  background: radial-gradient(ellipse, rgba(0, 0, 0, 0.62) 0%, transparent 72%);
+  pointer-events: none;
+  animation: bossGroundShadow calc(2.4s * var(--boss-spd, 1)) ease-in-out infinite;
+}
 .boss-sprite {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  animation: bossFloat 2.6s ease-in-out infinite;
-  filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.45));
+  will-change: transform;
+  animation: bossFloat calc(2.4s * var(--boss-spd, 1)) ease-in-out infinite;
+  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.48));
 }
-.boss-sprite.boss-hit {
-  animation: bossHitRecoil 0.42s ease-out;
+.boss-svg {
+  overflow: visible;
+  transform-origin: center center;
+  will-change: transform, filter;
 }
-@keyframes bossLunge {
-  0% { transform: scale(1) translateY(0); filter: brightness(1); }
-  22% { transform: scale(1.16) translateY(-10px) rotate(-4deg); filter: brightness(1.6) drop-shadow(0 0 24px #e21b3c); }
-  48% { transform: scale(1.22) translateY(6px) rotate(4deg); filter: brightness(1.85) drop-shadow(0 0 32px #fde047); }
-  100% { transform: scale(1) translateY(0); filter: brightness(1); }
+.boss-sprite.boss-spawn .boss-svg {
+  animation: bossSpawnIn 0.62s cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
 }
-.boss-sprite.boss-lunge {
-  animation: bossLunge 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+.boss-sprite.boss-charging .boss-svg {
+  animation: bossChargeTremble 0.38s ease-in-out infinite;
+}
+.boss-sprite.boss-hit .boss-svg {
+  animation: bossHitRecoil 0.42s ease-out both;
+}
+.boss-sprite.boss-lunge .boss-svg {
+  animation: bossLunge 0.68s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* --- Articulated Boss SVG Part Bindings (Active on Host Stage, Player Overlay & Picker Cards!) --- */
+.boss-svg .b-orbit-1,
+.boss-svg .b-orbit-2,
+.boss-svg .b-wing-l,
+.boss-svg .b-wing-r,
+.boss-svg .b-wing-bl,
+.boss-svg .b-wing-br,
+.boss-svg .b-body-glitch,
+.boss-svg .b-crown,
+.boss-svg .b-eye-pupil,
+.boss-svg .b-eyes-blink,
+.boss-svg .b-eyes-glow,
+.boss-svg .b-spark-l,
+.boss-svg .b-spark-r,
+.boss-svg .b-cube-l,
+.boss-svg .b-cube-r,
+.boss-svg .b-thruster,
+.boss-svg .b-scanlines,
+.boss-svg .b-mouth,
+.boss-svg .b-halo-spin,
+.boss-svg .b-halo-float,
+.boss-svg .b-heart-core,
+.boss-svg .b-aura-pulse,
+.boss-svg .b-gem,
+.boss-svg .b-star-l,
+.boss-svg .b-star-r,
+.boss-svg .b-bass-l,
+.boss-svg .b-bass-r,
+.boss-svg .b-wave-l1,
+.boss-svg .b-wave-l2,
+.boss-svg .b-wave-r1,
+.boss-svg .b-wave-r2,
+.boss-svg .b-eq,
+.boss-svg .b-crest {
+  transform-box: fill-box;
+  transform-origin: center center;
+}
+
+.boss-svg .b-orbit-1 ellipse {
+  animation: bossDashFlow calc(3.2s * var(--boss-spd, 1)) linear infinite;
+}
+.boss-svg .b-orbit-2 ellipse {
+  animation: bossDashFlowRev calc(2.6s * var(--boss-spd, 1)) linear infinite;
+}
+.boss-svg .b-wing-l {
+  transform-origin: right center;
+  animation: bossWingFlapL calc(1.9s * var(--boss-spd, 1)) ease-in-out infinite;
+}
+.boss-svg .b-wing-r {
+  transform-origin: left center;
+  animation: bossWingFlapR calc(1.9s * var(--boss-spd, 1)) ease-in-out infinite;
+}
+.boss-svg .b-wing-bl {
+  transform-origin: right center;
+  animation: bossWingFlapL calc(1.9s * var(--boss-spd, 1)) ease-in-out calc(0.24s * var(--boss-spd, 1)) infinite;
+}
+.boss-svg .b-wing-br {
+  transform-origin: left center;
+  animation: bossWingFlapR calc(1.9s * var(--boss-spd, 1)) ease-in-out calc(0.24s * var(--boss-spd, 1)) infinite;
+}
+.boss-svg .b-body-glitch {
+  animation: bossGlitchBody calc(3.6s * var(--boss-spd, 1)) steps(1, end) infinite;
+}
+.boss-svg .b-eye-pupil {
+  animation: bossEyeScan calc(3.8s * var(--boss-spd, 1)) ease-in-out infinite;
+}
+.boss-svg .b-eyes-blink {
+  animation: bossBlink calc(4.2s * var(--boss-spd, 1)) ease-in-out infinite;
+}
+.boss-svg .b-eyes-glow,
+.boss-svg .b-crest {
+  animation: bossLaserPulse calc(1.2s * var(--boss-spd, 1)) ease-in-out infinite;
+}
+.boss-svg .b-crown {
+  animation: bossCrownHover calc(2.1s * var(--boss-spd, 1)) ease-in-out infinite;
+}
+.boss-svg .b-spark-l {
+  animation: bossSparkCrackle calc(1.15s * var(--boss-spd, 1)) ease-in-out infinite;
+}
+.boss-svg .b-spark-r {
+  animation: bossSparkCrackle calc(1.15s * var(--boss-spd, 1)) ease-in-out calc(0.55s * var(--boss-spd, 1)) infinite;
+}
+.boss-svg .b-cube-l {
+  animation: bossCubeBob calc(2.6s * var(--boss-spd, 1)) ease-in-out infinite;
+}
+.boss-svg .b-cube-r {
+  animation: bossCubeBob calc(2.6s * var(--boss-spd, 1)) ease-in-out calc(1.2s * var(--boss-spd, 1)) infinite;
+}
+.boss-svg .b-thruster {
+  transform-origin: center top;
+  animation: bossThrusterBurn calc(0.75s * var(--boss-spd, 1)) ease-in-out infinite;
+}
+.boss-svg .b-scanlines {
+  animation: bossScanFlicker calc(1.4s * var(--boss-spd, 1)) ease-in-out infinite;
+}
+.boss-svg .b-mouth {
+  animation: bossMouthPulse calc(0.9s * var(--boss-spd, 1)) ease-in-out infinite;
+}
+.boss-svg .b-halo-spin {
+  animation: bossSpin360 calc(11s * var(--boss-spd, 1)) linear infinite;
+}
+.boss-svg .b-halo-float {
+  animation: bossHaloTilt calc(2.6s * var(--boss-spd, 1)) ease-in-out infinite;
+}
+.boss-svg .b-halo-dash {
+  animation: bossDashFlow calc(3.5s * var(--boss-spd, 1)) linear infinite;
+}
+.boss-svg .b-heart-core {
+  animation: bossHeartbeat calc(1.35s * var(--boss-spd, 1)) ease-in-out infinite;
+}
+.boss-svg .b-ekg-line {
+  animation: bossEkgSweep calc(1.35s * var(--boss-spd, 1)) linear infinite;
+}
+.boss-svg .b-aura-pulse,
+.boss-svg .b-gem {
+  animation: bossLaserPulse calc(1.6s * var(--boss-spd, 1)) ease-in-out infinite;
+}
+.boss-svg .b-star-l {
+  animation: bossStarTwinkle calc(2.2s * var(--boss-spd, 1)) ease-in-out infinite;
+}
+.boss-svg .b-star-r {
+  animation: bossStarTwinkle calc(2.2s * var(--boss-spd, 1)) ease-in-out calc(1.05s * var(--boss-spd, 1)) infinite;
+}
+.boss-svg .b-bass-l {
+  animation: bossBassThump calc(0.85s * var(--boss-spd, 1)) ease-out infinite;
+}
+.boss-svg .b-bass-r {
+  animation: bossBassThump calc(0.85s * var(--boss-spd, 1)) ease-out calc(0.1s * var(--boss-spd, 1)) infinite;
+}
+.boss-svg .b-wave-l1 {
+  animation: bossSonicWaveL calc(1.05s * var(--boss-spd, 1)) ease-out infinite;
+}
+.boss-svg .b-wave-l2 {
+  animation: bossSonicWaveL calc(1.05s * var(--boss-spd, 1)) ease-out calc(0.32s * var(--boss-spd, 1)) infinite;
+}
+.boss-svg .b-wave-r1 {
+  animation: bossSonicWaveR calc(1.05s * var(--boss-spd, 1)) ease-out infinite;
+}
+.boss-svg .b-wave-r2 {
+  animation: bossSonicWaveR calc(1.05s * var(--boss-spd, 1)) ease-out calc(0.32s * var(--boss-spd, 1)) infinite;
+}
+.boss-svg .b-eq {
+  transform-origin: center bottom;
+}
+.boss-svg .b-eq-1 { animation: bossEqBounce calc(0.72s * var(--boss-spd, 1)) ease-in-out infinite; }
+.boss-svg .b-eq-2 { animation: bossEqBounce calc(0.58s * var(--boss-spd, 1)) ease-in-out 0.14s infinite; }
+.boss-svg .b-eq-3 { animation: bossEqBounce calc(0.64s * var(--boss-spd, 1)) ease-in-out 0.28s infinite; }
+.boss-svg .b-eq-4 { animation: bossEqBounce calc(0.54s * var(--boss-spd, 1)) ease-in-out 0.08s infinite; }
+.boss-svg .b-eq-5 { animation: bossEqBounce calc(0.76s * var(--boss-spd, 1)) ease-in-out 0.22s infinite; }
+
+/* --- Combat Slash & Shockwave Overlay FX --- */
+.boss-slash-fx {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 145%;
+  height: 12px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent 0%, #ffffff 30%, #fde047 55%, #ffffff 80%, transparent 100%);
+  box-shadow: 0 0 18px #fde047, 0 0 8px #ffffff;
+  pointer-events: none;
+  z-index: 22;
+  animation: bossSlashAnim 0.34s cubic-bezier(0.2, 0, 0, 1) forwards;
+}
+.boss-slash-fx.boss-slash-crit {
+  height: 16px;
+  background: linear-gradient(90deg, transparent 0%, #38bdf8 20%, #ffffff 50%, #fde047 80%, transparent 100%);
+  box-shadow: 0 0 26px #fde047, 0 0 14px #38bdf8;
+}
+.boss-shockwave-fx {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 110px;
+  height: 110px;
+  border-radius: 9999px;
+  border: 8px solid #fde047;
+  box-shadow: 0 0 24px #e21b3c, inset 0 0 16px #e21b3c;
+  pointer-events: none;
+  z-index: 21;
+  animation: bossShockwaveAnim 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 .boss-charge-track {
   width: 100%;
