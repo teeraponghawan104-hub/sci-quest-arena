@@ -6,11 +6,9 @@
   <title>Play — Sci-Quest! (Kahoot Mode)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700;800&family=Montserrat:ital,wght@0,700;0,800;0,900;1,900&display=swap" rel="stylesheet" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-  <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700;800&family=Montserrat:ital,wght@0,700;0,800;0,900;1,900&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700;800&family=Montserrat:ital,wght@0,700;0,800;0,900;1,900&display=swap" rel="stylesheet" /></noscript>
+  <link rel="stylesheet" href="css/tailwind.min.css" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body class="bg-arena min-h-screen relative overflow-x-hidden">
@@ -32,7 +30,7 @@
   <main id="loginView" class="relative z-10 max-w-md mx-auto min-h-screen px-4 py-4 flex flex-col justify-between">
     <div class="flex items-center justify-between gap-2">
       <a href="index.html" class="btn-3d k-btn-dark px-2.5 py-1.5 text-xs flex items-center gap-1 shrink-0">
-        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+        <span data-art-ui="arrowLeft" data-art-size="15" class="sqa-ico"></span>
         <span>หน้าแรก</span>
       </a>
       <div class="flex items-center gap-1.5 shrink-0">
@@ -164,6 +162,7 @@
 
         <div class="flex items-center gap-1.5 shrink-0">
           <div class="bg-[#241f35] text-white rounded-[5px] px-2.5 py-1 text-right shadow-[0_2px_0_rgba(0,0,0,0.3)]">
+            <div id="hdrScoreLabel" class="hidden text-[9px] font-extrabold uppercase tracking-wider text-[#ffa602] leading-none mb-0.5">คะแนนทีม</div>
             <div id="hdrScore" class="font-display font-black text-base sm:text-lg leading-tight tabular">0</div>
           </div>
           <button id="playerAudioMenuBtn" type="button" class="w-8 h-8 rounded-[5px] bg-neutral-200 hover:bg-neutral-300 text-[#333] grid place-items-center" title="เสียง / เพลง / เต็มจอ">
@@ -782,6 +781,7 @@
     </div>
   </div>
 
+  <script src="vendor/mqtt.min.js"></script>
   <script src="js/config.js"></script>
   <script src="js/art.js"></script>
   <script src="js/ui.js"></script>

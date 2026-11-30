@@ -230,13 +230,19 @@ const NameFilter = (() => {
 })();
 window.NameFilter = NameFilter;
 
-/* ---------- คลังรูปโปรไฟล์ผู้เล่นในหน่วยความจำ (อัปโหลดรูปตัวเองได้ ไม่เพิ่มขนาดแพ็กเก็ต 200 คน!) ---------- */
+/* ---------- คลังรูปโปรไฟล์ผู้เล่นในหน่วยความจำ (อัปโหลดรูปตัวเองได้ ไม่เพิ่มขนาดแพ็กเก็ต 200 คน • จำกัด LRU 150 รูปกัน RAM บวม!) ---------- */
 const SQA_PHOTOS = (() => {
+  const MAX_PHOTOS = 150;
   const map = new Map();
   return {
     set(pid, url) {
       if (!pid || !url || !String(url).startsWith('data:image/')) return;
+      if (map.has(pid)) map.delete(pid);
       map.set(pid, url);
+      while (map.size > MAX_PHOTOS) {
+        const oldest = map.keys().next().value;
+        map.delete(oldest);
+      }
     },
     get(pid) { return pid ? (map.get(pid) || '') : ''; },
     has(pid) { return !!(pid && map.has(pid)); },
@@ -348,13 +354,19 @@ function feedView(e) {
     case 'item': return { emoji: heroIconHtml('giftBox', 19), tone: 'amber', html: `${A} ได้รับ ${inlineIt}<b>${esc(it.name || '')}</b>` };
     case 'bonusWin': return { emoji: uiIconHtml('star', 15), tone: 'amber', html: `${A} ผ่านโบนัส! ได้ ${inlineIt}<b>${esc(it.name || '')}</b>` };
     case 'x2': return { emoji: itemIconHtml('x2', 19), tone: 'amber', html: `${A} เปิดใช้ <b>คูณสอง (x2)</b>!` };
-    case 'steal': return { emoji: itemIconHtml('steal', 19), tone: 'emerald', html: `${A} ขโมย <b>${e.pts}</b> แต้มจาก ${B}!`, attack: true };
+    case 'steal': {
+      const tLbl = (e.tTeam && TEAMS[e.tTeam]) ? `${TEAMS[e.tTeam].name} (${B})` : B;
+      return { emoji: itemIconHtml('steal', 19), tone: 'emerald', html: `${A} ขโมย <b>${e.pts}</b> แต้มจาก ${tLbl}!`, attack: true };
+    }
     case 'freeze': return { emoji: itemIconHtml('freeze', 19), tone: 'red', html: `${A} แช่แข็งหน้าจอของ ${B}!`, attack: true };
     case 'blind': return { emoji: itemIconHtml('blind', 19), tone: 'violet', html: `${A} ปาระเบิดหมอกควันบังจอของ ${B}!`, attack: true };
     case 'unblind': return { emoji: heroIconHtml('sponge', 19), tone: 'sky', html: `${A} เช็ดหมอกควันออกจากจอแล้ว!` };
     case 'flip': return { emoji: itemIconHtml('flip', 19), tone: 'amber', html: `${A} ส่งไวรัสจอตีลังกา 180° ใส่ ${B}!`, attack: true };
     case 'unflip': return { emoji: uiIconHtml('wrench', 14), tone: 'sky', html: `${A} ซ่อมหน้าจอกลับมาตั้งตรงแล้ว!` };
-    case 'zap': return { emoji: itemIconHtml('zap', 19), tone: 'cyan', html: `${A} ปล่อยสายฟ้าฟาด ${B} <b>-${e.pts}</b> แต้ม!`, attack: true };
+    case 'zap': {
+      const tLbl = (e.tTeam && TEAMS[e.tTeam]) ? `${TEAMS[e.tTeam].name} (${B})` : B;
+      return { emoji: itemIconHtml('zap', 19), tone: 'cyan', html: `${A} ปล่อยสายฟ้าฟาด ${tLbl} <b>-${e.pts}</b> แต้ม!`, attack: true };
+    }
     case 'boost': return { emoji: itemIconHtml('boost', 19), tone: 'emerald', html: `${A} ดื่มน้ำยาวิทย์ <b>+${e.pts}</b> แต้ม & ส่องคำใบ้!` };
     case 'selfie': return { emoji: itemIconHtml('selfie', 19), tone: 'fuchsia', html: `${A} สั่ง ${B} <b>ถ่ายรูปหน้าตลก</b> ส่งให้ครูตรวจ!`, attack: true };
     case 'selfieSent': return { emoji: heroIconHtml('funnyFace', 19), tone: 'fuchsia', html: `${A} ส่งรูปหน้าตลกขึ้นจอใหญ่แล้ว! <b>รอครูกดอนุญาต</b>`, attack: true };
@@ -362,8 +374,8 @@ function feedView(e) {
     case 'selfieRejected': return { emoji: uiIconHtml('refresh', 14), tone: 'red', html: `ครูสั่งให้ ${A} ถ่ายรูปหน้าตลกใหม่ (ยังไม่ฮาพอ!)` };
     case 'giftAll': return { emoji: heroIconHtml('giftBox', 19), tone: 'amber', html: `<b>ครูแจกไอเทมสุ่มให้ทุกคนในห้องแล้ว!</b>` };
     case 'fever': return { emoji: heroIconHtml('feverBolt', 19), tone: 'red', html: `<b>FEVER TIME x2!</b> คะแนนคูณสองทั้งห้อง ${e.sec || 60} วินาที!` };
-    case 'underdog': return { emoji: heroIconHtml('rocketBoost', 19), tone: 'green', html: `<b>พลังฮึดท้ายตาราง!</b> แจก +150 แต้ม + ไอเทมโจมตีให้ ${e.count || 0} คนท้ายตาราง!` };
-    case 'freezeTop': return { emoji: itemIconHtml('freeze', 19), tone: 'cyan', html: `<b>พายุแช่แข็งจ่าฝูง!</b> แช่แข็ง Top 3 บนกระดานคะแนน!` };
+    case 'underdog': return { emoji: heroIconHtml('rocketBoost', 19), tone: 'green', html: e.teamMode ? `<b>พลังฮึดท้ายตาราง!</b> แจก +150 คะแนนทีม + ไอเทมโจมตีให้ ${e.count || 0} ทีมท้ายตาราง!` : `<b>พลังฮึดท้ายตาราง!</b> แจก +150 แต้ม + ไอเทมโจมตีให้ ${e.count || 0} คนท้ายตาราง!` };
+    case 'freezeTop': return { emoji: itemIconHtml('freeze', 19), tone: 'cyan', html: e.teamMode ? `<b>พายุแช่แข็งจ่าฝูง!</b> แช่แข็งทีม Top 3 บนกระดานคะแนน!` : `<b>พายุแช่แข็งจ่าฝูง!</b> แช่แข็ง Top 3 บนกระดานคะแนน!` };
     case 'streak': return { emoji: heroIconHtml('flame', 19), tone: 'amber', html: `${A} <b>ไฟลุก! คอมโบ ${e.streak} ข้อติด</b> (+${e.bonus || 0} โบนัส!)` };
     case 'block': {
       const atkLabel = { steal: 'การขโมย', freeze: 'พายุน้ำแข็ง', blind: 'ระเบิดหมอก', flip: 'ไวรัสกลับหัว', zap: 'สายฟ้าฟาด', selfie: 'กล้องแชะหน้าตลก' }[e.kind] || 'การโจมตี';

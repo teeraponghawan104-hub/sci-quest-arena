@@ -6,11 +6,11 @@
   <title>พิมพ์การ์ด QR 3 สี — Sci-Quest! (Kahoot Mode)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700;800&family=Montserrat:ital,wght@0,700;0,800;0,900;1,900&display=swap" rel="stylesheet" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700;800&family=Montserrat:ital,wght@0,700;0,800;0,900;1,900&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700;800&family=Montserrat:ital,wght@0,700;0,800;0,900;1,900&display=swap" rel="stylesheet" /></noscript>
+  <link rel="stylesheet" href="css/tailwind.min.css" />
   <link rel="stylesheet" href="css/style.css" />
+  <script src="vendor/qrcode.min.js"></script>
   <style>
     body { background: #46178f; color: #333333; }
     .cut-card {
@@ -48,7 +48,7 @@
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
           <a href="index.html" class="btn-3d k-btn-dark px-3 py-2 flex items-center justify-center" title="กลับหน้าแรก">
-            <i data-lucide="arrow-left" class="w-5 h-5"></i>
+            <span data-art-ui="arrowLeft" data-art-size="20" class="sqa-ico"></span>
           </a>
           <div class="flex items-center gap-2">
             <span data-art-hero="brandSpark" data-art-size="34" class="sqa-ico"></span>
@@ -61,7 +61,7 @@
         </div>
 
         <button onclick="window.print()" class="btn-3d k-btn-green px-6 py-2.5 text-base flex items-center gap-2">
-          <i data-lucide="printer" class="w-5 h-5"></i>
+          <span data-art-ui="printer" data-art-size="20" class="sqa-ico"></span>
           <span>พิมพ์แผ่นการ์ด (Print A4)</span>
         </button>
       </div>

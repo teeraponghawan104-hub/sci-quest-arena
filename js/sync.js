@@ -17,7 +17,7 @@ const Sync = (() => {
   const cfg = window.SQA_CONFIG || { backend: 'cloud' };
   const mode = cfg.backend || 'cloud';
   let code = null, cb = null, connCb = null, selfieCb = null, selfieReqCb = null, avatarCb = null, avatarReqCb = null, brokerChangeCb = null, liveTimerFn = null, reactCb = null, bossHitCb = null, kickedCb = null, answerStatCb = null;
-  let isHostRole = false, pinnedBrokerIdx = 0, myPlayerId = null, last = null, adapter = null;
+  let isHostRole = false, pinnedBrokerIdx = 0, skipInitialWait = false, myPlayerId = null, last = null, adapter = null;
   const TEAM_WIRE_LIST = [
     '', 't01', 't02', 't03', 't04', 't05', 't06', 't07', 't08', 't09', 't10',
     't11', 't12', 't13', 't14', 't15', 't16', 't17', 't18', 't19', 't20',
@@ -111,7 +111,13 @@ const Sync = (() => {
     return r;
   }
 
-  const clean = o => JSON.parse(JSON.stringify(o));
+  const clean = o => {
+    if (o === null || o === undefined) return o;
+    if (typeof structuredClone === 'function') {
+      try { return structuredClone(o); } catch (e) {}
+    }
+    return JSON.parse(JSON.stringify(o));
+  };
 
   /* บีบอัด State แบบ Object มาตรฐาน (ใช้กับ Firebase/Supabase) */
   function compactForBroadcast(r) {
@@ -509,8 +515,19 @@ const Sync = (() => {
         || (bp.rev || 0) !== (p.rev || 0)
         || (bp.hostRev || 0) !== (p.hostRev || 0)
         || (bp.updatedAt || 0) !== (p.updatedAt || 0)
-        || bp.score !== p.score;
-      if (changed || JSON.stringify(bp) !== JSON.stringify(p)) {
+        || bp.score !== p.score
+        || bp.team !== p.team
+        || bp.name !== p.name
+        || bp.avatar !== p.avatar
+        || !!bp.x2Active !== !!p.x2Active
+        || !!bp.frozen !== !!p.frozen
+        || !!bp.blinded !== !!p.blinded
+        || !!bp.flipped !== !!p.flipped
+        || !!bp.selfieLocked !== !!p.selfieLocked
+        || (bp.selfieStatus || '') !== (p.selfieStatus || '')
+        || !!bp.photoBlocked !== !!p.photoBlocked
+        || !!bp.hasPhoto !== !!p.hasPhoto;
+      if (changed) {
         const slim = clean(p);
         slim.answeredCount = Math.max(Number(slim.answeredCount || 0), Object.keys(slim.answered || {}).length);
         delete slim.answered;
@@ -564,7 +581,26 @@ const Sync = (() => {
     readLocal(c) { try { return JSON.parse(localStorage.getItem(this.key(c || code))); } catch (e) { return null; } },
     writeLocalNow(r, c) {
       if (!r) return;
-      try { localStorage.setItem(this.key(c || code), JSON.stringify(r)); } catch (e) {}
+      const targetKey = this.key(c || code);
+      const serialized = JSON.stringify(r);
+      try {
+        localStorage.setItem(targetKey, serialized);
+      } catch (e) {
+        // กรณี localStorage เต็ม (QuotaExceededError) -> ล้างห้องเก่าที่ไม่ใช่ห้องปัจจุบันอัตโนมัติแล้วบันทึกใหม่
+        try {
+          const curCode = c || code;
+          const staleKeys = [];
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (!k) continue;
+            if ((k.startsWith('sqa_room_') || k.startsWith('sqa_selfie_') || k.startsWith('sqa_avphoto_')) && !k.includes(curCode)) {
+              staleKeys.push(k);
+            }
+          }
+          staleKeys.forEach(k => { try { localStorage.removeItem(k); } catch (e2) {} });
+          localStorage.setItem(targetKey, serialized);
+        } catch (e3) {}
+      }
       if (this.bc) { try { this.bc.postMessage({ t: 'u' }); } catch (e) {} }
     },
     scheduleWriteLocal(immediate = false) {
@@ -592,15 +628,18 @@ const Sync = (() => {
 
     async ensureMqtt() {
       if (window.mqtt) return true;
-      try {
-        await loadScript('https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js');
-        return !!window.mqtt;
-      } catch (e) {
+      const srcs = [
+        'vendor/mqtt.min.js',
+        'https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js',
+        'https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js'
+      ];
+      for (const src of srcs) {
         try {
-          await loadScript('https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js');
-          return !!window.mqtt;
-        } catch (e2) { return false; }
+          await loadScript(src);
+          if (window.mqtt) return true;
+        } catch (e) {}
       }
+      return false;
     },
 
     scheduleHostStatePublish(immediate = false) {
@@ -782,10 +821,10 @@ const Sync = (() => {
       }
     },
 
-    startMqttClient(brokerIdx, onInitialDone) {
+    startMqttClient(brokerIdx, onInitialDone, triedCount = 0) {
       const brokers = (cfg.cloud && cfg.cloud.brokers && cfg.cloud.brokers.length)
         ? cfg.cloud.brokers
-        : ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+        : ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
       const safeIdx = ((brokerIdx || 0) % brokers.length + brokers.length) % brokers.length;
       this.activeBrokerIdx = safeIdx;
       const brokerUrl = brokers[safeIdx];
@@ -799,6 +838,9 @@ const Sync = (() => {
       this.lastPingReplyAt = 0;
       this.subbedDirectPid = null;
 
+      clearTimeout(this.connectWatchdog);
+      this.connectWatchdog = null;
+
       if (this.client) {
         try { this.client.end(true); } catch (e) {}
         this.client = null;
@@ -806,19 +848,40 @@ const Sync = (() => {
 
       emitConn('reconnecting');
       let failCount = 0;
+      let switchedAway = false;
+      const tryFailoverHost = () => {
+        if (switchedAway || !isHostRole || brokers.length <= 1 || triedCount >= brokers.length * 2) return;
+        switchedAway = true;
+        clearTimeout(this.connectWatchdog);
+        this.connectWatchdog = null;
+        const nextIdx = (safeIdx + 1) % brokers.length;
+        if (brokerChangeCb) brokerChangeCb(nextIdx);
+        this.startMqttClient(nextIdx, onInitialDone, triedCount + 1);
+      };
 
       try {
-        this.client = window.mqtt.connect(brokerUrl, {
+        const myClient = window.mqtt.connect(brokerUrl, {
           clientId: (isHostRole ? 'sqah_' : 'sqap_') + Math.random().toString(36).slice(2, 10),
           clean: true,
           keepalive: 28,
-          connectTimeout: 5000,
-          // สุ่มหน่วงเวลา Reconnect (1.5–3.5 วิ) กัน 200 เครื่องกระหน่ำต่อพร้อมกัน
+          connectTimeout: 4500,
+          // สุ่มหน่วงเวลา Reconnect (1.5–3.5 วิ) กัน 125+ เครื่องกระหน่ำต่อพร้อมกัน
           reconnectPeriod: Math.round(1500 + Math.random() * 2000)
         });
+        this.client = myClient;
 
-        this.client.on('connect', () => {
+        // Watchdog ฝั่ง Host: หาก Broker ตัวหลักค้าง/เชื่อมไม่ได้เกิน 4.8 วิ -> สลับเซิร์ฟเวอร์สำรองอัตโนมัติทันที!
+        if (isHostRole && brokers.length > 1) {
+          this.connectWatchdog = setTimeout(() => {
+            if (this.client === myClient && !myClient.connected) tryFailoverHost();
+          }, 4800);
+        }
+
+        myClient.on('connect', () => {
+          if (this.client !== myClient) return;
           failCount = 0;
+          clearTimeout(this.connectWatchdog);
+          this.connectWatchdog = null;
           emitConn('connected');
           // Zero Fan-Out Storm: มือถือผู้เล่นรับเฉพาะ /state + ช่องส่วนตัว /d/<pid> (ไม่รับ /patch ของเพื่อนอีก 199 คน!)
           const subs = isHostRole ? [tState, tPatch, tPing, tSelfie, tAvatar, tReact] : [tState];
@@ -956,9 +1019,7 @@ const Sync = (() => {
           failCount++;
           // ป้องกัน Split-Brain 100%: เฉพาะ Host เท่านั้นที่มีสิทธิ์สลับ Broker (แล้วอัปเดต QR &b=idx ให้ตรงกัน!)
           if (isHostRole && failCount >= 2 && brokers.length > 1) {
-            const nextIdx = (safeIdx + 1) % brokers.length;
-            if (brokerChangeCb) brokerChangeCb(nextIdx);
-            this.startMqttClient(nextIdx, onInitialDone);
+            tryFailoverHost();
           }
         });
       } catch (e) {
@@ -1049,9 +1110,21 @@ const Sync = (() => {
       await new Promise(resolve => {
         let settled = false;
         const done = () => { if (!settled) { settled = true; resolve(); } };
-        const timer = setTimeout(done, 1600);
+        const waitMs = (isHostRole && skipInitialWait) ? 350 : 1200;
+        const timer = setTimeout(done, waitMs);
         this.startMqttClient(this.activeBrokerIdx, () => { clearTimeout(timer); done(); });
       });
+
+      // Heartbeat ฝั่ง Host ทุก 20 วินาที (เฉพาะเมื่อเปิดจออยู่และมีผู้เล่น) เพื่อให้เครื่องลูกที่เน็ตหลุดกลับมาซิงก์ทันเสมอ
+      if (isHostRole) {
+        clearInterval(this.heartbeatTimer);
+        this.heartbeatTimer = setInterval(() => {
+          if (document.visibilityState === 'hidden') return;
+          if (this.client && this.client.connected && this.cur && Object.keys(this.cur.players || {}).length > 0 && !this.pubTimer) {
+            this.publishState(this.cur);
+          }
+        }, 20000);
+      }
 
       emit(this.cur);
     },
@@ -1064,30 +1137,39 @@ const Sync = (() => {
         if (loc) this.cur = loc;
       }
       if (!this.cur && !allowCreate) this.cur = defaultRoom(code);
+
+      if (isHostRole) {
+        // Host ไม่ต้องสร้าง Delta Patch -> โคลนครั้งเดียว ลด GC/CPU ลง 66% เมื่อมี 125+ คน!
+        const draft = this.cur ? clean(this.cur) : defaultRoom(code);
+        const next = fn(draft);
+        if (next === undefined) return this.cur;
+        this.cur = normalize(next);
+        this.scheduleWriteLocal(!opts.deferBroadcast);
+        this.scheduleHostStatePublish(!opts.deferBroadcast);
+        emit(this.cur, true);
+        return this.cur;
+      }
+
       const before = this.cur ? clean(this.cur) : defaultRoom(code);
       const next = fn(clean(before));
       if (next === undefined) return this.cur;
-      this.cur = normalize(clean(next));
+      this.cur = normalize(next);
       this.scheduleWriteLocal(!opts.deferBroadcast);
 
-      if (isHostRole) {
-        this.scheduleHostStatePublish(!opts.deferBroadcast);
-      } else {
-        const patch = buildPatch(before, this.cur);
-        if (patch) {
-          if (this.client && this.client.connected) {
-            this.publishPatch(patch);
-          } else {
-            // ผสาน Pending Patch แทนการเขียนทับ (เน็ตหลุดหลายคำสั่งก็ไม่หาย!)
-            this.pendingPatch = mergePatches(this.pendingPatch, patch);
-          }
-          // หากเป็นการโจมตีเพื่อนคนอื่น -> ยิง Direct Patch ตรงเข้าช่องส่วนตัว /d/<targetPid> ทันที (ไม่ต้องรอ Broadcast 1.8 วิ!)
-          for (const [pid, pObj] of Object.entries(patch.players || {})) {
-            if (myPlayerId && pid !== myPlayerId) {
-              this.publishDirect(pid, {
-                patch: { code, roundId: patch.roundId, unsynced: patch.unsynced, players: { [pid]: pObj }, feed: patch.feed }
-              });
-            }
+      const patch = buildPatch(before, this.cur);
+      if (patch) {
+        if (this.client && this.client.connected) {
+          this.publishPatch(patch);
+        } else {
+          // ผสาน Pending Patch แทนการเขียนทับ (เน็ตหลุดหลายคำสั่งก็ไม่หาย!)
+          this.pendingPatch = mergePatches(this.pendingPatch, patch);
+        }
+        // หากเป็นการโจมตีเพื่อนคนอื่น -> ยิง Direct Patch ตรงเข้าช่องส่วนตัว /d/<targetPid> ทันที (ไม่ต้องรอ Broadcast!)
+        for (const [pid, pObj] of Object.entries(patch.players || {})) {
+          if (myPlayerId && pid !== myPlayerId) {
+            this.publishDirect(pid, {
+              patch: { code, roundId: patch.roundId, unsynced: patch.unsynced, players: { [pid]: pObj }, feed: patch.feed }
+            });
           }
         }
       }
@@ -1098,8 +1180,12 @@ const Sync = (() => {
     disconnect() {
       clearTimeout(this.pubTimer);
       clearTimeout(this.localWriteTimer);
+      clearTimeout(this.connectWatchdog);
+      clearInterval(this.heartbeatTimer);
       this.pubTimer = null;
       this.localWriteTimer = null;
+      this.connectWatchdog = null;
+      this.heartbeatTimer = null;
       if (this.bc) { try { this.bc.close(); } catch (e) {} this.bc = null; }
       if (this.onStorage) window.removeEventListener('storage', this.onStorage);
       if (this.onWake) {
@@ -1439,6 +1525,7 @@ const Sync = (() => {
       kickedCb = opts.onKicked || null;
       answerStatCb = opts.onAnswerStat || null;
       pinnedBrokerIdx = Number(opts.brokerIdx || 0) || 0;
+      skipInitialWait = !!opts.skipInitialWait;
       myPlayerId = opts.playerId || null;
       adapter = pick();
       await adapter.connect();

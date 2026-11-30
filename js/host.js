@@ -159,11 +159,18 @@
   $('closeQrModal').addEventListener('click', () => { SFX.click(); el.qrModal.classList.add('hidden'); });
   el.qrModal.addEventListener('click', e => { if (e.target === el.qrModal) el.qrModal.classList.add('hidden'); });
 
-  const ROW_STEP = 78;
+  const ROW_STEP_SOLO = 78;
+  const ROW_STEP_TEAM = 84;
   const rowNodes = new Map();
   const prevRanks = new Map();
   const prevScores = new Map();
   const seenFeedIds = new Set();
+  const thTimeFmt = new Intl.DateTimeFormat('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  let lastBoardMode = '';
+  let lastFeedSig = '';
+  let lastMatchClockSig = '';
+  let lastBossMvpSig = '';
+  let lastPodiumSig = '';
   let initialLoad = true;
   let lastPodiumShown = false;
   let podiumDismissedLocal = false;
@@ -225,6 +232,8 @@
     $('allRanksList').innerHTML = filtered.map(p => {
       const rank = all.indexOf(p) + 1;
       const ansCnt = p.answeredCount ?? Object.keys(p.answered || {}).length;
+      const dispScore = (isTeamMode && p.team && TEAMS[p.team]) ? Game.teamScore(Sync.room, p.team) : p.score;
+      const scoreCaption = (isTeamMode && p.team && TEAMS[p.team]) ? '<span class="text-[10px] font-bold text-neutral-500 block leading-none">คะแนนทีม</span>' : '';
       return `
         <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-[4px] bg-neutral-100 border border-neutral-200 text-sm">
           <div class="flex items-center gap-2.5 min-w-0">
@@ -240,7 +249,7 @@
             </div>
           </div>
           <div class="flex items-center gap-2 shrink-0">
-            <span class="font-display font-black text-lg text-[#46178f] tabular">${p.score.toLocaleString()}</span>
+            <div class="text-right">${scoreCaption}<span class="font-display font-black text-lg text-[#46178f] tabular">${dispScore.toLocaleString()}</span></div>
             <button type="button" data-mod-pid="${esc(p.id)}" class="btn-3d k-btn-dark px-2.5 py-1 text-[11px]">จัดการ</button>
           </div>
         </div>`;
@@ -251,12 +260,17 @@
   }
 
   $('openAllRanksBtn')?.addEventListener('click', () => {
+    if (Sync.room && Sync.room.teamMode) {
+      openAllTeamsModal();
+      return;
+    }
     SFX.pop();
     allRanksOpen = true;
     $('allRanksModal').classList.remove('hidden');
     renderAllRanksModal();
     setTimeout(() => $('allRanksSearch')?.focus(), 80);
   });
+  $('scoreboardAllTeamsBtn')?.addEventListener('click', openAllTeamsModal);
   $('closeAllRanksModal')?.addEventListener('click', () => {
     SFX.click();
     allRanksOpen = false;
@@ -267,37 +281,268 @@
   });
   $('allRanksSearch')?.addEventListener('input', renderAllRanksModal);
 
+  function clearLeaderboardNodes() {
+    for (const n of rowNodes.values()) n.remove();
+    rowNodes.clear();
+    prevRanks.clear();
+    prevScores.clear();
+  }
+
+  function flashRowRankChange(row, isUp) {
+    row.classList.remove('flash-up', 'flash-down');
+    requestAnimationFrame(() => row.classList.add(isUp ? 'flash-up' : 'flash-down'));
+  }
+
   function renderLeaderboard(room) {
     const allPlayers = Game.ranking(room);
-    el.playerCountBadge.innerHTML = `${uiIconHtml('users', 16, 'text-[#ffa602]')}<span>${allPlayers.length} คน</span>`;
+    const isTeamMode = !!room.teamMode;
+    const countSig = `${allPlayers.length}|${isTeamMode ? 1 : 0}`;
+    if (el.playerCountBadge.dataset.sig !== countSig) {
+      el.playerCountBadge.dataset.sig = countSig;
+      el.playerCountBadge.innerHTML = `${uiIconHtml('users', 16, 'text-[#ffa602]')}<span>${allPlayers.length} คน</span>`;
+    }
+
+    const sbTitle = $('scoreboardTitle');
+    const sbHint = $('scoreboardHint');
+    const sbMeta = $('scoreboardTeamMeta');
+    const sbAllTeamsBtn = $('scoreboardAllTeamsBtn');
+
+    const modeKey = isTeamMode ? 'team' : 'solo';
+    if (lastBoardMode !== modeKey) {
+      lastBoardMode = modeKey;
+      clearLeaderboardNodes();
+      if (sbTitle) sbTitle.textContent = isTeamMode ? 'Scoreboard ทีม (คะแนนรวมทีม)' : 'Scoreboard (กระดานคะแนนสด)';
+      if (sbHint) sbHint.textContent = isTeamMode ? 'คลิกชื่อสมาชิกเพื่อคุมห้อง / ย้ายทีม / ปรับคะแนนทีม' : 'คลิกชื่อผู้เล่นเพื่อคุมห้อง / ซ่อนรูป / เตะออก';
+    }
 
     if (!allPlayers.length) {
       el.lbEmpty.classList.remove('hidden');
       el.lbWrap.classList.add('hidden');
       $('lbOverflowBar')?.classList.add('hidden');
-      for (const n of rowNodes.values()) n.remove();
-      rowNodes.clear();
-      prevRanks.clear();
-      prevScores.clear();
+      if (sbMeta) sbMeta.classList.add('hidden');
+      if (sbAllTeamsBtn) sbAllTeamsBtn.classList.add('hidden');
+      clearLeaderboardNodes();
       return;
     }
 
-    // แสดง Top 15 แบบ Animation ลื่น 60 FPS แม้ห้องมี 200 คน!
-    const players = allPlayers.slice(0, MAX_VISIBLE_ROWS);
     el.lbEmpty.classList.add('hidden');
     el.lbWrap.classList.remove('hidden');
-    el.lbWrap.style.height = `${players.length * ROW_STEP}px`;
+    if (allRanksOpen) renderAllRanksModal();
+
+    // ==================== โหมดทีม: คะแนนทีมรวมกันเป็น 1 แถวต่อทีม (ไม่แยกกระดานเดี่ยว!) ====================
+    if (isTeamMode) {
+      const activeTeams = Game.activeTeamRanking(room);
+      const visibleTeams = activeTeams.slice(0, MAX_VISIBLE_ROWS);
+      el.lbWrap.style.height = `${visibleTeams.length * ROW_STEP_TEAM}px`;
+
+      if (sbMeta) {
+        sbMeta.classList.remove('hidden');
+        sbMeta.textContent = `${activeTeams.length}/25 ทีม • ${allPlayers.length} คน`;
+      }
+      if (sbAllTeamsBtn) sbAllTeamsBtn.classList.remove('hidden');
+
+      const overflowBar = $('lbOverflowBar');
+      if (overflowBar) {
+        if (activeTeams.length > MAX_VISIBLE_ROWS) {
+          overflowBar.classList.remove('hidden');
+          const ovText = $('lbOverflowText');
+          const ovSig = `t|${activeTeams.length}|${allPlayers.length}`;
+          if (ovText && ovText.dataset.sig !== ovSig) {
+            ovText.dataset.sig = ovSig;
+            ovText.innerHTML = `${uiIconHtml('trophyMini', 15, 'text-[#ffa602]')}<span>แสดง Top ${MAX_VISIBLE_ROWS} จากทั้งหมด ${activeTeams.length} ทีม (${allPlayers.length} คน)</span>`;
+          }
+        } else {
+          overflowBar.classList.add('hidden');
+        }
+      }
+
+      const activeIds = new Set(visibleTeams.map(t => t.key));
+      for (const [id, node] of rowNodes.entries()) {
+        if (!activeIds.has(id)) {
+          node.remove();
+          rowNodes.delete(id);
+          prevRanks.delete(id);
+          prevScores.delete(id);
+        }
+      }
+
+      const nowReq = Date.now();
+      visibleTeams.forEach((t, idx) => {
+        const rank = idx + 1;
+        let row = rowNodes.get(t.key);
+        if (!row) {
+          row = document.createElement('div');
+          row.className = 'lb-row lb-team-row h-[74px] px-3 sm:px-4 flex items-center justify-between gap-3 bg-white text-[#333333]';
+          row.dataset.teamKey = t.key;
+          row.style.transform = `translateY(${idx * ROW_STEP_TEAM}px)`;
+          row.innerHTML = `
+            <div class="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+              <div data-rank class="w-10 h-10 rounded-[5px] grid place-items-center font-display font-black text-lg shrink-0 text-white"></div>
+              <div data-emblem class="w-11 h-11 rounded-[7px] grid place-items-center font-display font-black text-white shrink-0 leading-none"></div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span data-name class="font-display font-black text-sm sm:text-base truncate text-[#1e1b2e]"></span>
+                  <span data-count class="px-1.5 py-0.5 rounded-[4px] bg-neutral-200 text-[#333] text-[10px] font-black shrink-0"></span>
+                  <span data-status class="inline-flex items-center gap-1"></span>
+                </div>
+                <div data-members class="flex items-center gap-1 mt-1 overflow-hidden"></div>
+              </div>
+            </div>
+            <div class="text-right shrink-0 pl-1">
+              <div class="text-[9px] font-extrabold uppercase tracking-wider text-neutral-400 leading-none mb-0.5">คะแนนทีม</div>
+              <div data-score class="font-display font-black text-2xl sm:text-3xl text-[#1e1b2e] tabular leading-none">0</div>
+            </div>`;
+          row.addEventListener('click', ev => {
+            const chip = ev.target && ev.target.closest ? ev.target.closest('[data-member-pid]') : null;
+            if (chip) {
+              openModModal(chip.dataset.memberPid);
+              return;
+            }
+            const curTeam = Sync.room && Game.activeTeamRanking(Sync.room).find(x => x.key === t.key);
+            const firstM = curTeam && curTeam.memberList && curTeam.memberList[0];
+            if (firstM) openModModal(firstM.id);
+          });
+          el.lbWrap.appendChild(row);
+          rowNodes.set(t.key, row);
+        }
+
+        row.style.transform = `translateY(${idx * ROW_STEP_TEAM}px)`;
+        row.style.zIndex = String(visibleTeams.length - idx);
+
+        const rankBox = row.querySelector('[data-rank]');
+        row.classList.remove('medal-1', 'medal-2', 'medal-3');
+        if (rank === 1) {
+          row.classList.add('medal-1');
+          rankBox.style.background = '#d89e00';
+          rankBox.textContent = '1';
+        } else if (rank === 2) {
+          row.classList.add('medal-2');
+          rankBox.style.background = '#1368ce';
+          rankBox.textContent = '2';
+        } else if (rank === 3) {
+          row.classList.add('medal-3');
+          rankBox.style.background = '#26890c';
+          rankBox.textContent = '3';
+        } else {
+          row.style.borderLeft = `10px solid ${t.color}`;
+          rankBox.style.background = '#333333';
+          rankBox.textContent = String(rank);
+        }
+        if (rank <= 3) row.style.borderLeft = '';
+
+        const emb = row.querySelector('[data-emblem]');
+        if (emb && emb.dataset.t !== t.key) {
+          emb.dataset.t = t.key;
+          emb.style.background = t.color;
+          emb.style.boxShadow = `0 3px 0 ${t.dark}`;
+          emb.innerHTML = `<span class="text-xs leading-none opacity-90">${t.shape}</span><span class="text-base leading-none">${t.num}</span>`;
+        }
+
+        const nameEl = row.querySelector('[data-name]');
+        if (nameEl.textContent !== t.full) nameEl.textContent = t.full;
+
+        const cntEl = row.querySelector('[data-count]');
+        const cntTxt = `${t.members}/${t.maxMembers} คน`;
+        if (cntEl.textContent !== cntTxt) cntEl.textContent = cntTxt;
+
+        // ขอรูปโปรไฟล์สมาชิกที่ยังไม่มีแคช (จำกัดความถี่)
+        const members = t.memberList || [];
+        let maxStreak = 0, x2Cnt = 0, shieldCnt = 0, frozenCnt = 0, blindCnt = 0, flipCnt = 0, selfieWait = 0, selfiePend = 0;
+        const mSigParts = [];
+        for (const m of members) {
+          const hasPhot = !m.photoBlocked && SQA_PHOTOS.has(m.id);
+          if (!m.photoBlocked && m.hasPhoto && !hasPhot && nowReq - (lastAvatarReqAt.get(m.id) || 0) > 4500) {
+            lastAvatarReqAt.set(m.id, nowReq);
+            Sync.requestAvatar(m.id);
+          }
+          if ((m.streak || 0) > maxStreak) maxStreak = m.streak || 0;
+          if (m.x2Active) x2Cnt++;
+          shieldCnt += Number(m.items?.shield || 0);
+          if (m.frozen) frozenCnt++;
+          if (m.blinded) blindCnt++;
+          if (m.flipped) flipCnt++;
+          if (m.selfieLocked) {
+            if (m.selfieStatus === 'pending_review') selfiePend++;
+            else selfieWait++;
+          }
+          mSigParts.push(`${m.id}:${m.name}:${m.avatar}:${hasPhot ? 1 : 0}:${m.photoBlocked ? 1 : 0}:${m.isBot ? 1 : 0}`);
+        }
+
+        const statusSig = `${maxStreak}|${x2Cnt}|${shieldCnt}|${frozenCnt}|${blindCnt}|${flipCnt}|${selfiePend}|${selfieWait}`;
+        const statusEl = row.querySelector('[data-status]');
+        if (statusEl && statusEl.dataset.sig !== statusSig) {
+          statusEl.dataset.sig = statusSig;
+          const stPills = [];
+          if (maxStreak >= 2) stPills.push(`<span class="px-1.5 py-0.5 rounded-[4px] bg-[#f97316] text-white text-[10px] font-black inline-flex items-center gap-0.5">${uiIconHtml('flameMini', 11, 'text-[#fde047]')}<span>${maxStreak}×</span></span>`);
+          if (x2Cnt > 0) stPills.push(`<span class="px-1.5 py-0.5 rounded-[4px] bg-[#d89e00] text-white text-[10px] font-black inline-flex items-center gap-0.5">${itemIconHtml('x2', 12)}<span>x2</span></span>`);
+          if (shieldCnt > 0) stPills.push(`<span class="px-1.5 py-0.5 rounded-[4px] bg-[#1368ce] text-white text-[10px] font-black inline-flex items-center gap-0.5">${itemIconHtml('shield', 12)}<span>x${shieldCnt}</span></span>`);
+          if (frozenCnt > 0) stPills.push(`<span class="px-1.5 py-0.5 rounded-[4px] bg-[#e21b3c] text-white text-[10px] font-black inline-flex items-center gap-0.5">${itemIconHtml('freeze', 12)}<span>แช่แข็ง</span></span>`);
+          if (blindCnt > 0) stPills.push(`<span class="px-1.5 py-0.5 rounded-[4px] bg-[#864cbf] text-white text-[10px] font-black inline-flex items-center gap-0.5">${itemIconHtml('blind', 12)}<span>หมอกบัง</span></span>`);
+          if (flipCnt > 0) stPills.push(`<span class="px-1.5 py-0.5 rounded-[4px] bg-[#e05a00] text-white text-[10px] font-black inline-flex items-center gap-0.5">${itemIconHtml('flip', 12)}<span>กลับหัว</span></span>`);
+          if (selfiePend > 0) stPills.push(`<span class="px-1.5 py-0.5 rounded-[4px] bg-[#ffa602] text-[#333] text-[10px] font-black inline-flex items-center gap-0.5">${itemIconHtml('selfie', 12)}<span>รอตรวจรูป</span></span>`);
+          else if (selfieWait > 0) stPills.push(`<span class="px-1.5 py-0.5 rounded-[4px] bg-[#c026d3] text-white text-[10px] font-black inline-flex items-center gap-0.5">${itemIconHtml('selfie', 12)}<span>ถ่ายรูป</span></span>`);
+          statusEl.innerHTML = stPills.join('');
+        }
+
+        const membersSig = mSigParts.join('|');
+        const membersEl = row.querySelector('[data-members]');
+        if (membersEl && membersEl.dataset.sig !== membersSig) {
+          membersEl.dataset.sig = membersSig;
+          membersEl.innerHTML = members.slice(0, 5).map(m => `
+            <button type="button" data-member-pid="${esc(m.id)}" title="คลิกเพื่อจัดการ ${esc(safeName(m.name))}"
+              class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[4px] bg-neutral-100 hover:bg-[#ffa602]/30 border border-neutral-200 text-[11px] font-bold text-[#333] shrink-0 max-w-[116px] transition">
+              ${avatarHtml(m.avatar, 18, '!rounded-[4px] !shadow-none !p-0', m.photoBlocked ? '' : m.id)}
+              <span class="truncate">${esc(safeName(m.name))}</span>
+            </button>`).join('');
+        }
+
+        const scoreEl = row.querySelector('[data-score]');
+        const oldScore = prevScores.get(t.key);
+        const oldRank = prevRanks.get(t.key);
+        const scoreStr = t.score.toLocaleString();
+        if (scoreEl.textContent !== scoreStr) scoreEl.textContent = scoreStr;
+
+        if (oldScore !== undefined && t.score !== oldScore) {
+          const diff = t.score - oldScore;
+          bump(scoreEl);
+          const bubble = document.createElement('div');
+          bubble.className = 'plus-bubble';
+          bubble.style.color = diff > 0 ? '#26890c' : '#e21b3c';
+          bubble.textContent = `${diff > 0 ? '+' : ''}${diff}`;
+          row.appendChild(bubble);
+          setTimeout(() => bubble.remove(), 1400);
+        }
+        if (oldRank !== undefined && rank !== oldRank) {
+          flashRowRankChange(row, rank < oldRank);
+        }
+
+        prevRanks.set(t.key, rank);
+        prevScores.set(t.key, t.score);
+      });
+      return;
+    }
+
+    // ==================== โหมดแข่งเดี่ยว (Solo Scoreboard) ====================
+    if (sbMeta) sbMeta.classList.add('hidden');
+    if (sbAllTeamsBtn) sbAllTeamsBtn.classList.add('hidden');
+
+    const players = allPlayers.slice(0, MAX_VISIBLE_ROWS);
+    el.lbWrap.style.height = `${players.length * ROW_STEP_SOLO}px`;
 
     const overflowBar = $('lbOverflowBar');
     if (overflowBar) {
       if (allPlayers.length > MAX_VISIBLE_ROWS) {
         overflowBar.classList.remove('hidden');
-        $('lbOverflowText').innerHTML = `${uiIconHtml('trophyMini', 15, 'text-[#ffa602]')}<span>แสดง Top ${MAX_VISIBLE_ROWS} จากผู้เข้าแข่งขันทั้งหมด ${allPlayers.length} คน</span>`;
+        const ovText = $('lbOverflowText');
+        const ovSig = `s|${allPlayers.length}`;
+        if (ovText && ovText.dataset.sig !== ovSig) {
+          ovText.dataset.sig = ovSig;
+          ovText.innerHTML = `${uiIconHtml('trophyMini', 15, 'text-[#ffa602]')}<span>แสดง Top ${MAX_VISIBLE_ROWS} จากผู้เข้าแข่งขันทั้งหมด ${allPlayers.length} คน</span>`;
+        }
       } else {
         overflowBar.classList.add('hidden');
       }
     }
-    if (allRanksOpen) renderAllRanksModal();
 
     const activeIds = new Set(players.map(p => p.id));
     for (const [id, node] of rowNodes.entries()) {
@@ -309,14 +554,15 @@
       }
     }
 
+    const nowReq = Date.now();
     players.forEach((p, idx) => {
       const rank = idx + 1;
       let row = rowNodes.get(p.id);
       if (!row) {
         row = document.createElement('div');
         row.className = 'lb-row can-mod h-[68px] px-3.5 sm:px-4 flex items-center justify-between gap-3 bg-white text-[#333333]';
-        row.title = 'คลิกเพื่อจัดการผู้เล่น (ซ่อนรูป / เปลี่ยนชื่อ / ย้ายทีม / เตะออก)';
-        row.style.transform = `translateY(${idx * ROW_STEP}px)`;
+        row.title = 'คลิกเพื่อจัดการผู้เล่น (ซ่อนรูป / เปลี่ยนชื่อ / ปรับแต้ม / เตะออก)';
+        row.style.transform = `translateY(${idx * ROW_STEP_SOLO}px)`;
         row.innerHTML = `
           <div class="flex items-center gap-3 min-w-0">
             <div data-rank class="w-10 h-10 rounded-[4px] grid place-items-center font-display font-black text-lg shrink-0 text-white"></div>
@@ -324,7 +570,6 @@
             <div class="min-w-0">
               <div class="flex items-center gap-1.5">
                 <span data-name class="font-display font-extrabold text-base sm:text-lg truncate text-[#333]"></span>
-                <span data-team></span>
                 <span data-bot class="hidden px-1.5 py-0.5 rounded-[3px] bg-neutral-200 text-neutral-700 text-[10px] font-black">BOT</span>
               </div>
               <div data-badges class="flex items-center gap-1.5 flex-wrap text-[11px] font-extrabold mt-0.5"></div>
@@ -338,7 +583,7 @@
         rowNodes.set(p.id, row);
       }
 
-      row.style.transform = `translateY(${idx * ROW_STEP}px)`;
+      row.style.transform = `translateY(${idx * ROW_STEP_SOLO}px)`;
       row.style.zIndex = String(players.length - idx);
 
       const rankBox = row.querySelector('[data-rank]');
@@ -362,48 +607,45 @@
 
       const avBox = row.querySelector('[data-av]');
       const hasPhot = !p.photoBlocked && SQA_PHOTOS.has(p.id);
-      if (!p.photoBlocked && p.hasPhoto && !hasPhot) {
-        const nowReq = Date.now();
-        if (nowReq - (lastAvatarReqAt.get(p.id) || 0) > 4500) {
-          lastAvatarReqAt.set(p.id, nowReq);
-          Sync.requestAvatar(p.id);
-        }
+      if (!p.photoBlocked && p.hasPhoto && !hasPhot && nowReq - (lastAvatarReqAt.get(p.id) || 0) > 4500) {
+        lastAvatarReqAt.set(p.id, nowReq);
+        Sync.requestAvatar(p.id);
       }
       const avSig = `${p.avatar}_${hasPhot ? 1 : 0}_${p.photoBlocked ? 1 : 0}`;
       if (avBox.dataset.avIdx !== avSig) {
         avBox.dataset.avIdx = avSig;
         avBox.innerHTML = avatarHtml(p.avatar, 44, '', p.photoBlocked ? '' : p.id);
       }
-      row.querySelector('[data-name]').textContent = safeName(p.name);
-      const teamSlot = row.querySelector('[data-team]');
-      if (teamSlot) {
-        const tSig = room.teamMode ? (p.team || '') : '';
-        if (teamSlot.dataset.t !== tSig) {
-          teamSlot.dataset.t = tSig;
-          teamSlot.innerHTML = tSig ? teamBadgeHtml(tSig, true) : '';
-        }
-      }
+      const nm = safeName(p.name);
+      const nameEl = row.querySelector('[data-name]');
+      if (nameEl.textContent !== nm) nameEl.textContent = nm;
       row.querySelector('[data-bot]').classList.toggle('hidden', !p.isBot);
 
       const answeredCount = p.answeredCount ?? Object.keys(p.answered || {}).length;
-      const pills = [`<span class="px-2 py-0.5 rounded-[4px] bg-neutral-200 text-[#333] inline-flex items-center gap-1">${uiIconHtml('cards', 12)}<span>${answeredCount}/${QUESTIONS.length}</span></span>`];
-      if ((p.streak || 0) >= 2) pills.push(`<span class="px-2 py-0.5 rounded-[4px] bg-[#f97316] text-white inline-flex items-center gap-1 font-black">${uiIconHtml('flameMini', 13, 'text-[#fde047]')}<span>${p.streak}× คอมโบ</span></span>`);
-      if (p.x2Active) pills.push(`<span class="px-2 py-0.5 rounded-[4px] bg-[#d89e00] text-white inline-flex items-center gap-1">${itemIconHtml('x2', 14)}<span>x2</span></span>`);
-      if ((p.items?.shield || 0) > 0) pills.push(`<span class="px-2 py-0.5 rounded-[4px] bg-[#1368ce] text-white inline-flex items-center gap-1">${itemIconHtml('shield', 14)}<span>x${p.items.shield}</span></span>`);
-      if (p.frozen) pills.push(`<span class="px-2 py-0.5 rounded-[4px] bg-[#e21b3c] text-white animate-pulse inline-flex items-center gap-1">${itemIconHtml('freeze', 14)}<span>แช่แข็ง!</span></span>`);
-      if (p.blinded) pills.push(`<span class="px-2 py-0.5 rounded-[4px] bg-[#864cbf] text-white animate-pulse inline-flex items-center gap-1">${itemIconHtml('blind', 14)}<span>โดนหมอกบัง!</span></span>`);
-      if (p.flipped) pills.push(`<span class="px-2 py-0.5 rounded-[4px] bg-[#e05a00] text-white animate-pulse inline-flex items-center gap-1">${itemIconHtml('flip', 14)}<span>จอตีลังกา!</span></span>`);
-      if (p.selfieLocked) {
-        pills.push(p.selfieStatus === 'pending_review'
-          ? `<span class="px-2 py-0.5 rounded-[4px] bg-[#ffa602] text-[#333] animate-bounce inline-flex items-center gap-1">${itemIconHtml('selfie', 14)}<span>รอครูอนุมัติรูป!</span></span>`
-          : `<span class="px-2 py-0.5 rounded-[4px] bg-[#c026d3] text-white animate-pulse inline-flex items-center gap-1">${itemIconHtml('selfie', 14)}<span>กำลังถ่ายหน้าตลก...</span></span>`);
+      const bSig = `${answeredCount}|${p.streak || 0}|${p.x2Active ? 1 : 0}|${p.items?.shield || 0}|${p.frozen ? 1 : 0}|${p.blinded ? 1 : 0}|${p.flipped ? 1 : 0}|${p.selfieLocked ? (p.selfieStatus || '1') : '0'}`;
+      const badgesEl = row.querySelector('[data-badges]');
+      if (badgesEl.dataset.sig !== bSig) {
+        badgesEl.dataset.sig = bSig;
+        const pills = [`<span class="px-2 py-0.5 rounded-[4px] bg-neutral-200 text-[#333] inline-flex items-center gap-1">${uiIconHtml('cards', 12)}<span>${answeredCount}/${QUESTIONS.length}</span></span>`];
+        if ((p.streak || 0) >= 2) pills.push(`<span class="px-2 py-0.5 rounded-[4px] bg-[#f97316] text-white inline-flex items-center gap-1 font-black">${uiIconHtml('flameMini', 13, 'text-[#fde047]')}<span>${p.streak}× คอมโบ</span></span>`);
+        if (p.x2Active) pills.push(`<span class="px-2 py-0.5 rounded-[4px] bg-[#d89e00] text-white inline-flex items-center gap-1">${itemIconHtml('x2', 14)}<span>x2</span></span>`);
+        if ((p.items?.shield || 0) > 0) pills.push(`<span class="px-2 py-0.5 rounded-[4px] bg-[#1368ce] text-white inline-flex items-center gap-1">${itemIconHtml('shield', 14)}<span>x${p.items.shield}</span></span>`);
+        if (p.frozen) pills.push(`<span class="px-2 py-0.5 rounded-[4px] bg-[#e21b3c] text-white animate-pulse inline-flex items-center gap-1">${itemIconHtml('freeze', 14)}<span>แช่แข็ง!</span></span>`);
+        if (p.blinded) pills.push(`<span class="px-2 py-0.5 rounded-[4px] bg-[#864cbf] text-white animate-pulse inline-flex items-center gap-1">${itemIconHtml('blind', 14)}<span>โดนหมอกบัง!</span></span>`);
+        if (p.flipped) pills.push(`<span class="px-2 py-0.5 rounded-[4px] bg-[#e05a00] text-white animate-pulse inline-flex items-center gap-1">${itemIconHtml('flip', 14)}<span>จอตีลังกา!</span></span>`);
+        if (p.selfieLocked) {
+          pills.push(p.selfieStatus === 'pending_review'
+            ? `<span class="px-2 py-0.5 rounded-[4px] bg-[#ffa602] text-[#333] animate-bounce inline-flex items-center gap-1">${itemIconHtml('selfie', 14)}<span>รอครูอนุมัติรูป!</span></span>`
+            : `<span class="px-2 py-0.5 rounded-[4px] bg-[#c026d3] text-white animate-pulse inline-flex items-center gap-1">${itemIconHtml('selfie', 14)}<span>กำลังถ่ายหน้าตลก...</span></span>`);
+        }
+        badgesEl.innerHTML = pills.join('');
       }
-      row.querySelector('[data-badges]').innerHTML = pills.join('');
 
       const scoreEl = row.querySelector('[data-score]');
       const oldScore = prevScores.get(p.id);
       const oldRank = prevRanks.get(p.id);
-      scoreEl.textContent = p.score.toLocaleString();
+      const scoreStr = p.score.toLocaleString();
+      if (scoreEl.textContent !== scoreStr) scoreEl.textContent = scoreStr;
 
       if (oldScore !== undefined && p.score !== oldScore) {
         const diff = p.score - oldScore;
@@ -416,9 +658,7 @@
         setTimeout(() => bubble.remove(), 1400);
       }
       if (oldRank !== undefined && rank !== oldRank) {
-        row.classList.remove('flash-up', 'flash-down');
-        void row.offsetWidth;
-        row.classList.add(rank < oldRank ? 'flash-up' : 'flash-down');
+        flashRowRankChange(row, rank < oldRank);
       }
 
       prevRanks.set(p.id, rank);
@@ -429,7 +669,10 @@
   function renderFeed(room) {
     const entries = Object.values(room.feed || {}).sort((a, b) => b.t - a.t);
     if (!entries.length) {
-      el.feedList.innerHTML = '<div class="text-center text-white/60 text-sm font-bold py-10">ยังไม่มีความเคลื่อนไหว...</div>';
+      if (lastFeedSig !== 'empty') {
+        lastFeedSig = 'empty';
+        el.feedList.innerHTML = '<div class="text-center text-white/60 text-sm font-bold py-10">ยังไม่มีความเคลื่อนไหว...</div>';
+      }
       return;
     }
 
@@ -438,6 +681,9 @@
     } else {
       const fresh = entries.filter(e => !seenFeedIds.has(e.id)).reverse();
       fresh.forEach(e => seenFeedIds.add(e.id));
+      while (seenFeedIds.size > 200) {
+        seenFeedIds.delete(seenFeedIds.values().next().value);
+      }
       // กันเสียงพากย์/SFX รัวล้นเมื่อผู้เล่น 200 คนเข้าห้องหรือตอบถูกพร้อมกัน (เล่นเฉพาะ 2 เหตุการณ์ล่าสุดต่อรอบ)
       const audioEvents = fresh.length > 4 ? fresh.slice(-2) : fresh;
       audioEvents.forEach(e => {
@@ -476,10 +722,14 @@
       });
     }
 
+    const feedSig = entries.map(e => e.id).join(',');
+    if (feedSig === lastFeedSig) return;
+    lastFeedSig = feedSig;
+
     el.feedList.innerHTML = entries.map(e => {
       const v = feedView(e);
       const tone = TONES[v.tone] || TONES.slate;
-      const tStr = new Date(e.t).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const tStr = thTimeFmt.format(new Date(e.t));
       return `
         <div class="feed-in rounded-[4px] p-2.5 bg-white text-[#333333] border-l-8 flex items-start gap-2.5 text-sm shadow-[0_3px_0_rgba(0,0,0,0.22)]" style="border-color:${tone}">
           <span class="w-6 h-6 rounded-[3px] text-white text-xs font-black grid place-items-center shrink-0 mt-0.5" style="background:${tone}">${v.emoji}</span>
@@ -687,19 +937,25 @@
     if (b.status === 'defeated') {
       statusBadge.style.background = '#26890c';
       statusBadge.innerHTML = `${heroIconHtml('trophy', 16)}<span>ปราบบอสสำเร็จ! VICTORY!</span>`;
-      subtitle.textContent = `สุดยอดมาก! ทุกคนที่ร่วมสู้ (${b.contributorsCount || 0} คน) รับโบนัส +${b.coopReward || 300} แต้ม + ไอเทมสุ่มแล้ว! (MVP รับเพิ่มสูงสุด +200!)`;
+      subtitle.textContent = room.teamMode
+        ? `สุดยอดมาก! ทุกทีมที่ร่วมสู้ (${b.contributorsCount || 0} คน) รับโบนัส +${b.coopReward || 300} คะแนนทีม + ไอเทมทุกคน! (ทีม MVP รับเพิ่มสูงสุด +200!)`
+        : `สุดยอดมาก! ทุกคนที่ร่วมสู้ (${b.contributorsCount || 0} คน) รับโบนัส +${b.coopReward || 300} แต้ม + ไอเทมสุ่มแล้ว! (MVP รับเพิ่มสูงสุด +200!)`;
       timerEl.textContent = 'WIN!';
       closeBtn.textContent = 'ปิดหน้าต่างชัยชนะ';
     } else if (b.status === 'escaped') {
       statusBadge.style.background = '#475569';
       statusBadge.innerHTML = `${heroIconHtml('bossRaid', 16)}<span>หมดเวลา RAID • บอสหนีไปได้!</span>`;
-      subtitle.textContent = `เกือบปราบได้แล้ว! เหลือเลือดอีก ${b.hp.toLocaleString()} HP — ทุกคนที่ช่วยตีรับปลอบใจ +50 แต้มแล้ว!`;
+      subtitle.textContent = room.teamMode
+        ? `เกือบปราบได้แล้ว! เหลือเลือดอีก ${b.hp.toLocaleString()} HP — ทุกทีมที่ช่วยตีรับปลอบใจ +50 คะแนนทีมแล้ว!`
+        : `เกือบปราบได้แล้ว! เหลือเลือดอีก ${b.hp.toLocaleString()} HP — ทุกคนที่ช่วยตีรับปลอบใจ +50 แต้มแล้ว!`;
       timerEl.textContent = '00:00';
       closeBtn.textContent = 'ปิดหน้าต่างบอส';
     } else {
       statusBadge.style.background = meta.color;
       statusBadge.innerHTML = `${heroIconHtml('bossRaid', 16)}<span>CO-OP BOSS RAID!</span>`;
-      subtitle.textContent = `${meta.tagline} • ปราบได้ทั้งห้องรับ +${b.coopReward || 300} แต้ม + ไอเทม! (MVP +200!)`;
+      subtitle.textContent = room.teamMode
+        ? `${meta.tagline} • ปราบได้ทุกทีมที่ร่วมสู้รับ +${b.coopReward || 300} คะแนนทีม + ไอเทมทุกคน!`
+        : `${meta.tagline} • ปราบได้ทั้งห้องรับ +${b.coopReward || 300} แต้ม + ไอเทม! (MVP +200!)`;
       timerEl.textContent = formatClock(bossRemainingMs);
       closeBtn.textContent = 'ปิดบอส';
     }
@@ -707,23 +963,36 @@
     $('hostBossHpText').textContent = `${Number(b.hp || 0).toLocaleString()} / ${Number(b.maxHp || 0).toLocaleString()} HP (${pct}%)`;
     $('hostBossHpFill').style.width = `${pct}%`;
     $('hostBossHitCount').textContent = `${Number(b.hitCount || 0)} ฮิต`;
-    $('hostBossStats').innerHTML = `${uiIconHtml('users', 14, 'text-[#fde047]')}<span>ร่วมโจมตีแล้ว ${Number(b.contributorsCount || 0)} คน</span>`;
+    const statsEl = $('hostBossStats');
+    const statsSig = String(Number(b.contributorsCount || 0));
+    if (statsEl && statsEl.dataset.sig !== statsSig) {
+      statsEl.dataset.sig = statsSig;
+      statsEl.innerHTML = `${uiIconHtml('users', 14, 'text-[#fde047]')}<span>ร่วมโจมตีแล้ว ${statsSig} คน</span>`;
+    }
 
     const mvps = (b.topDmg || []).slice(0, 3);
     const mvpList = $('hostBossMvpList');
-    const medals = ['medal1', 'medal2', 'medal3'];
-    if (!mvps.length) {
-      mvpList.innerHTML = '<div class="text-center text-white/60 py-3 font-bold">รอการโจมตีแรกจากนักเรียน...</div>';
-    } else {
-      mvpList.innerHTML = mvps.map((m, idx) => `
-        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[5px] bg-white/10 text-white">
-          <div class="flex items-center gap-1.5 min-w-0">
-            <span class="sqa-ico shrink-0">${heroIconHtml(medals[idx] || 'trophy', 20)}</span>
-            ${avatarHtml(m.avatar, 24, '', (room.players[m.id] && room.players[m.id].photoBlocked) ? '' : m.id)}
-            <span class="font-display font-extrabold truncate">${esc(safeName(m.name))}</span>
-          </div>
-          <span class="font-display font-black text-[#fde047] tabular shrink-0">${Number(m.dmg || 0).toLocaleString()}</span>
-        </div>`).join('');
+    const mvpSig = mvps.map(m => `${m.id}:${m.dmg}:${(room.players[m.id] && room.players[m.id].team) || ''}`).join('|') + '|' + (room.teamMode ? 1 : 0);
+    if (mvpList && mvpSig !== lastBossMvpSig) {
+      lastBossMvpSig = mvpSig;
+      const medals = ['medal1', 'medal2', 'medal3'];
+      if (!mvps.length) {
+        mvpList.innerHTML = '<div class="text-center text-white/60 py-3 font-bold">รอการโจมตีแรกจากนักเรียน...</div>';
+      } else {
+        mvpList.innerHTML = mvps.map((m, idx) => {
+          const pObj = room.players && room.players[m.id];
+          return `
+            <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[5px] bg-white/10 text-white">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="sqa-ico shrink-0">${heroIconHtml(medals[idx] || 'trophy', 20)}</span>
+                ${avatarHtml(m.avatar, 24, '', (pObj && pObj.photoBlocked) ? '' : m.id)}
+                <span class="font-display font-extrabold truncate">${esc(safeName(m.name))}</span>
+                ${room.teamMode && pObj && pObj.team ? teamBadgeHtml(pObj.team, true) : ''}
+              </div>
+              <span class="font-display font-black text-[#fde047] tabular shrink-0">${Number(m.dmg || 0).toLocaleString()}</span>
+            </div>`;
+        }).join('');
+      }
     }
   }
 
@@ -752,14 +1021,22 @@
   function renderMatchTimerUI(room) {
     const totalSec = (room && room.timerTotalSec) || 0;
     if (!totalSec) {
-      el.matchTimerPill.classList.add('hidden');
-      el.matchTimerPill.classList.remove('timer-pill-urgent');
+      if (lastMatchClockSig !== 'off') {
+        lastMatchClockSig = 'off';
+        el.matchTimerPill.classList.add('hidden');
+        el.matchTimerPill.classList.remove('timer-pill-urgent');
+      }
       return;
     }
-    el.matchTimerPill.classList.remove('hidden');
-    el.matchTimerPill.innerHTML = `${uiIconHtml('clock', 16)}<span>${formatClock(matchRemainingMs)}</span>`;
+    const clockStr = formatClock(matchRemainingMs);
     const secLeft = Math.ceil(matchRemainingMs / 1000);
-    el.matchTimerPill.classList.toggle('timer-pill-urgent', secLeft <= 30 && room && room.status === 'playing');
+    const urgent = secLeft <= 30 && room && room.status === 'playing';
+    const sig = `${clockStr}|${urgent ? 1 : 0}`;
+    if (sig === lastMatchClockSig) return;
+    lastMatchClockSig = sig;
+    el.matchTimerPill.classList.remove('hidden');
+    el.matchTimerPill.innerHTML = `${uiIconHtml('clock', 16)}<span>${clockStr}</span>`;
+    el.matchTimerPill.classList.toggle('timer-pill-urgent', !!urgent);
   }
 
   function renderBonusTimerUI() {
@@ -1047,58 +1324,9 @@
   }
 
   function showPodium(room) {
-    const ranked = Game.ranking(room);
+    const isTeamMode = !!room.teamMode;
     const teamSumEl = $('podiumTeamSummary');
-    if (teamSumEl) {
-      if (room.teamMode) {
-        const tRank = Game.teamRanking(room);
-        const champ = tRank[0];
-        if (!champ || champ.members <= 0) {
-          teamSumEl.classList.add('hidden');
-        } else {
-          const champMembers = (champ.memberList || []).slice(0, 5).map(m => esc(safeName(m.name))).join(' • ');
-          const champHeadline = champ.score > 0
-            ? 'TEAM BATTLE CHAMPION • ทีมแชมป์จาก 25 ทีม!'
-            : 'TEAM SUMMARY • สรุปผลทีมที่เข้าร่วม';
-          teamSumEl.classList.remove('hidden');
-          teamSumEl.innerHTML = `
-          <div class="rounded-[10px] p-4 border-4 border-[#fde047] shadow-2xl text-white text-left space-y-3" style="background:linear-gradient(135deg,${champ.color} 0%,${champ.dark} 100%)">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2.5 min-w-0">
-                ${heroIconHtml('trophy', 40, 'crown-float')}
-                <div class="min-w-0">
-                  <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#fde047]">${champHeadline}</div>
-                  <div class="font-display text-2xl sm:text-3xl font-black leading-tight truncate">${champ.shape} ${esc(champ.full)}</div>
-                  ${champMembers ? `<div class="text-[11px] font-bold text-white/85 truncate mt-0.5">${champMembers}</div>` : ''}
-                </div>
-              </div>
-              <div class="bg-black/30 rounded-[8px] px-4 py-1.5 text-right shrink-0">
-                <div class="font-display text-2xl sm:text-3xl font-black text-[#fde047] tabular leading-none">${champ.score.toLocaleString()}</div>
-                <div class="text-[11px] font-bold text-white/85">คะแนนรวม (${champ.members}/5 คน)</div>
-              </div>
-            </div>
-            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-              ${tRank.slice(0, 5).map((t, i) => `
-                <div class="rounded-[6px] px-2.5 py-2 flex items-center justify-between gap-1.5 ${i === 0 ? 'bg-white text-[#333] shadow' : 'bg-black/25 text-white'}">
-                  <div class="min-w-0">
-                    <div class="text-[10px] font-black opacity-75">#${i + 1} • ${t.members}/5 คน</div>
-                    <div class="font-display font-black text-xs sm:text-sm truncate">${t.shape} ${esc(t.name)}</div>
-                  </div>
-                  <div class="font-display font-black text-sm sm:text-base tabular shrink-0">${t.score.toLocaleString()}</div>
-                </div>`).join('')}
-            </div>
-            <div class="flex justify-end">
-              <button id="podiumAllTeamsBtn" type="button" class="btn-3d k-btn-white px-3.5 py-1.5 text-xs inline-flex items-center gap-1.5">
-                ${uiIconHtml('users', 14)}<span>ดูอันดับครบทั้ง 25 ทีม</span>
-              </button>
-            </div>
-          </div>`;
-          $('podiumAllTeamsBtn')?.addEventListener('click', openAllTeamsModal);
-        }
-      } else {
-        teamSumEl.classList.add('hidden');
-      }
-    }
+    if (teamSumEl) teamSumEl.classList.add('hidden');
 
     const order = [1, 0, 2]; // ซ้าย #2, กลาง #1, ขวา #3
     const heights = ['h-40', 'h-56', 'h-32'];
@@ -1107,57 +1335,145 @@
     const blockColors = ['#1368ce', '#d89e00', '#26890c'];
     const delays = ['.2s', '.45s', '.05s'];
 
-    el.podiumStage.innerHTML = order.map((rankIdx, colIdx) => {
-      const p = ranked[rankIdx];
-      if (!p) {
-        return `<div class="flex flex-col items-center opacity-40">
-          <div class="text-sm font-bold text-white mb-2">-</div>
-          <div class="w-full ${heights[colIdx]} rounded-t-[8px] bg-[#25076b] grid place-items-center font-display font-black text-3xl">${nums[colIdx]}</div>
-        </div>`;
-      }
-      const isChamp = rankIdx === 0;
-      return `
-        <div class="flex flex-col items-center">
-          <div class="drop-in relative flex flex-col items-center mb-3" style="animation-delay:${delays[colIdx]}">
-            ${isChamp ? `<div class="sunburst-halo" style="top:-62px;left:50%;margin-left:-120px;"></div>` : ''}
-            ${isChamp ? `<div class="relative z-10 -mb-2.5 crown-float">${heroIconHtml('crown', 48)}</div>` : ''}
-            <div class="relative z-10">${avatarHtml(p.avatar, isChamp ? 84 : 64, 'border-4 border-white', p.photoBlocked ? '' : p.id)}</div>
-            <div class="relative z-10 bg-white text-[#333] px-3 py-1 rounded-[6px] font-display font-black text-base sm:text-lg mt-2 shadow inline-flex items-center gap-1.5">${esc(safeName(p.name))}${room.teamMode && p.team ? teamBadgeHtml(p.team, true) : ''}</div>
-          </div>
-          <div class="podium-col w-full ${heights[colIdx]} flex flex-col items-center justify-start pt-3 px-2 text-white"
-               style="background:${blockColors[colIdx]};animation-delay:${delays[colIdx]}">
-            <div class="mb-1 drop-shadow-[0_3px_0_rgba(0,0,0,0.28)]">${heroIconHtml(medals[colIdx], isChamp ? 58 : 48)}</div>
-            <div class="font-display font-black text-lg sm:text-xl tabular">${p.score.toLocaleString()}</div>
-            <div class="text-[11px] font-bold uppercase opacity-85">คะแนน</div>
-          </div>
-        </div>`;
-    }).join('');
+    let winnerName = '';
+    let winnerScore = 0;
 
-    const rest = ranked.slice(3, 33);
-    if (rest.length) {
-      el.podiumRest.classList.remove('hidden');
-      const moreBtn = ranked.length > 33
-        ? `<button id="podiumAllRanksBtn" type="button" class="btn-3d k-btn-white w-full mt-2 py-2 text-xs inline-flex items-center justify-center gap-1.5">${uiIconHtml('search', 14)}<span>ดูอันดับทั้งหมดครบ ${ranked.length} คน</span></button>`
-        : '';
-      el.podiumRest.innerHTML = `<div class="font-display font-black text-sm text-[#ffa602] mb-2 uppercase">Runner-ups (อันดับ 4–${Math.min(33, ranked.length)} จาก ${ranked.length} คน)</div>
-        <div class="space-y-1.5 max-h-40 overflow-y-auto">` +
-        rest.map((p, i) => `
-          <div class="flex items-center justify-between text-sm bg-white text-[#333] font-bold rounded-[4px] px-3 py-1.5">
-            <div class="flex items-center gap-2">
-              <span class="font-black text-neutral-500">#${i + 4}</span>
-              ${avatarHtml(p.avatar, 26, '', p.photoBlocked ? '' : p.id)}
-              <span>${esc(safeName(p.name))}</span>
+    if (isTeamMode) {
+      // โหมดทีม: ขึ้นแท่นโพเดียม 1-2-3 เป็น "ทีม" คะแนนรวมกันตรงๆ (ไม่แยกแบนเนอร์ทีมกับโพเดียมเดี่ยว!)
+      const activeTeams = Game.activeTeamRanking(room);
+      const topTeam = activeTeams[0];
+      winnerName = topTeam ? topTeam.full : '';
+      winnerScore = topTeam ? topTeam.score : 0;
+
+      const podSig = 'T|' + activeTeams.map(t => `${t.key}:${t.score}:${(t.memberList || []).map(m => m.id + ':' + m.name + ':' + (SQA_PHOTOS.has(m.id) ? 1 : 0)).join(',')}`).join(';');
+      if (podSig !== lastPodiumSig) {
+        lastPodiumSig = podSig;
+        el.podiumStage.innerHTML = order.map((rankIdx, colIdx) => {
+          const t = activeTeams[rankIdx];
+          if (!t) {
+            return `<div class="flex flex-col items-center opacity-40">
+              <div class="text-sm font-bold text-white mb-2">-</div>
+              <div class="w-full ${heights[colIdx]} rounded-t-[8px] bg-[#25076b] grid place-items-center font-display font-black text-3xl">${nums[colIdx]}</div>
+            </div>`;
+          }
+          const isChamp = rankIdx === 0;
+          const mates = (t.memberList || []).slice(0, 5);
+          const avSize = isChamp ? 34 : 28;
+          const avatarsRow = mates.map(m => avatarHtml(m.avatar, avSize, 'border-2 border-white -ml-1.5 first:ml-0', m.photoBlocked ? '' : m.id)).join('');
+          const namesLine = mates.map(m => esc(safeName(m.name))).join(' • ');
+          return `
+            <div class="flex flex-col items-center">
+              <div class="drop-in relative flex flex-col items-center mb-3 w-full" style="animation-delay:${delays[colIdx]}">
+                ${isChamp ? `<div class="sunburst-halo" style="top:-62px;left:50%;margin-left:-120px;"></div>` : ''}
+                ${isChamp ? `<div class="relative z-10 -mb-2.5 crown-float">${heroIconHtml('crown', 48)}</div>` : ''}
+                <div class="relative z-10 ${isChamp ? 'w-20 h-20' : 'w-16 h-16'} rounded-[14px] border-4 border-white text-white font-display font-black flex flex-col items-center justify-center shadow-xl"
+                     style="background:linear-gradient(155deg,${t.color} 0%,${t.dark} 100%)">
+                  <span class="${isChamp ? 'text-lg' : 'text-sm'} leading-none">${t.shape}</span>
+                  <span class="${isChamp ? 'text-3xl' : 'text-2xl'} leading-none">${t.num}</span>
+                </div>
+                <div class="relative z-10 flex items-center justify-center mt-1.5">${avatarsRow}</div>
+                <div class="relative z-10 bg-white text-[#1e1b2e] px-2.5 py-1 rounded-[6px] font-display font-black text-sm sm:text-base mt-1.5 shadow max-w-full truncate">
+                  ${t.shape} ${esc(t.full)}
+                </div>
+                <div class="relative z-10 text-[10px] sm:text-[11px] font-bold text-white/90 mt-1 max-w-full truncate px-1" title="${namesLine}">${namesLine}</div>
+              </div>
+              <div class="podium-col w-full ${heights[colIdx]} flex flex-col items-center justify-start pt-3 px-2 text-white"
+                   style="background:${blockColors[colIdx]};animation-delay:${delays[colIdx]}">
+                <div class="mb-1 drop-shadow-[0_3px_0_rgba(0,0,0,0.28)]">${heroIconHtml(medals[colIdx], isChamp ? 58 : 48)}</div>
+                <div class="font-display font-black text-xl sm:text-2xl tabular leading-none">${t.score.toLocaleString()}</div>
+                <div class="text-[11px] font-bold uppercase opacity-90 mt-0.5">คะแนนทีม (${t.members}/${t.maxMembers} คน)</div>
+              </div>
+            </div>`;
+        }).join('');
+
+        const restTeams = activeTeams.slice(3);
+        if (restTeams.length) {
+          el.podiumRest.classList.remove('hidden');
+          el.podiumRest.innerHTML = `<div class="flex items-center justify-between gap-2 mb-2">
+              <div class="font-display font-black text-sm text-[#ffa602] uppercase">อันดับทีมที่ 4–${activeTeams.length} (จาก ${activeTeams.length} ทีมที่เข้าร่วม)</div>
+              <button id="podiumAllTeamsBtn" type="button" class="px-2.5 py-1 rounded-[4px] bg-white/15 hover:bg-white/25 text-white font-display font-extrabold text-[11px] inline-flex items-center gap-1">${uiIconHtml('users', 12)}<span>ดูครบ 25 ทีม</span></button>
             </div>
-            <span class="font-display font-black text-[#333] tabular">${p.score.toLocaleString()}</span>
-          </div>`).join('') + '</div>' + moreBtn;
-      $('podiumAllRanksBtn')?.addEventListener('click', () => {
-        SFX.pop();
-        allRanksOpen = true;
-        $('allRanksModal').classList.remove('hidden');
-        renderAllRanksModal();
-      });
+            <div class="space-y-1.5 max-h-44 overflow-y-auto">` +
+            restTeams.map((t, i) => {
+              const mNames = (t.memberList || []).slice(0, 5).map(m => esc(safeName(m.name))).join(' • ');
+              return `
+                <div class="flex items-center justify-between gap-2 text-sm bg-white text-[#333] font-bold rounded-[5px] px-3 py-1.5">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="font-black text-neutral-500 shrink-0">#${i + 4}</span>
+                    ${teamBadgeHtml(t.key, true)}
+                    <span class="font-display font-black text-xs sm:text-sm truncate">${esc(t.codename)}</span>
+                    <span class="text-[11px] font-semibold text-neutral-500 truncate hidden sm:inline">(${mNames})</span>
+                  </div>
+                  <span class="font-display font-black text-[#1e1b2e] tabular shrink-0">${t.score.toLocaleString()}</span>
+                </div>`;
+            }).join('') + '</div>';
+          $('podiumAllTeamsBtn')?.addEventListener('click', openAllTeamsModal);
+        } else {
+          el.podiumRest.classList.add('hidden');
+        }
+      }
     } else {
-      el.podiumRest.classList.add('hidden');
+      const ranked = Game.ranking(room);
+      const top = ranked[0];
+      winnerName = top ? top.name : '';
+      winnerScore = top ? top.score : 0;
+
+      const podSig = 'S|' + ranked.slice(0, 33).map(p => `${p.id}:${p.score}:${p.name}:${SQA_PHOTOS.has(p.id) ? 1 : 0}`).join(';');
+      if (podSig !== lastPodiumSig) {
+        lastPodiumSig = podSig;
+        el.podiumStage.innerHTML = order.map((rankIdx, colIdx) => {
+          const p = ranked[rankIdx];
+          if (!p) {
+            return `<div class="flex flex-col items-center opacity-40">
+              <div class="text-sm font-bold text-white mb-2">-</div>
+              <div class="w-full ${heights[colIdx]} rounded-t-[8px] bg-[#25076b] grid place-items-center font-display font-black text-3xl">${nums[colIdx]}</div>
+            </div>`;
+          }
+          const isChamp = rankIdx === 0;
+          return `
+            <div class="flex flex-col items-center">
+              <div class="drop-in relative flex flex-col items-center mb-3" style="animation-delay:${delays[colIdx]}">
+                ${isChamp ? `<div class="sunburst-halo" style="top:-62px;left:50%;margin-left:-120px;"></div>` : ''}
+                ${isChamp ? `<div class="relative z-10 -mb-2.5 crown-float">${heroIconHtml('crown', 48)}</div>` : ''}
+                <div class="relative z-10">${avatarHtml(p.avatar, isChamp ? 84 : 64, 'border-4 border-white', p.photoBlocked ? '' : p.id)}</div>
+                <div class="relative z-10 bg-white text-[#333] px-3 py-1 rounded-[6px] font-display font-black text-base sm:text-lg mt-2 shadow inline-flex items-center gap-1.5">${esc(safeName(p.name))}</div>
+              </div>
+              <div class="podium-col w-full ${heights[colIdx]} flex flex-col items-center justify-start pt-3 px-2 text-white"
+                   style="background:${blockColors[colIdx]};animation-delay:${delays[colIdx]}">
+                <div class="mb-1 drop-shadow-[0_3px_0_rgba(0,0,0,0.28)]">${heroIconHtml(medals[colIdx], isChamp ? 58 : 48)}</div>
+                <div class="font-display font-black text-lg sm:text-xl tabular">${p.score.toLocaleString()}</div>
+                <div class="text-[11px] font-bold uppercase opacity-85">คะแนน</div>
+              </div>
+            </div>`;
+        }).join('');
+
+        const rest = ranked.slice(3, 33);
+        if (rest.length) {
+          el.podiumRest.classList.remove('hidden');
+          const moreBtn = ranked.length > 33
+            ? `<button id="podiumAllRanksBtn" type="button" class="btn-3d k-btn-white w-full mt-2 py-2 text-xs inline-flex items-center justify-center gap-1.5">${uiIconHtml('search', 14)}<span>ดูอันดับทั้งหมดครบ ${ranked.length} คน</span></button>`
+            : '';
+          el.podiumRest.innerHTML = `<div class="font-display font-black text-sm text-[#ffa602] mb-2 uppercase">Runner-ups (อันดับ 4–${Math.min(33, ranked.length)} จาก ${ranked.length} คน)</div>
+            <div class="space-y-1.5 max-h-40 overflow-y-auto">` +
+            rest.map((p, i) => `
+              <div class="flex items-center justify-between text-sm bg-white text-[#333] font-bold rounded-[4px] px-3 py-1.5">
+                <div class="flex items-center gap-2">
+                  <span class="font-black text-neutral-500">#${i + 4}</span>
+                  ${avatarHtml(p.avatar, 26, '', p.photoBlocked ? '' : p.id)}
+                  <span>${esc(safeName(p.name))}</span>
+                </div>
+                <span class="font-display font-black text-[#333] tabular">${p.score.toLocaleString()}</span>
+              </div>`).join('') + '</div>' + moreBtn;
+          $('podiumAllRanksBtn')?.addEventListener('click', () => {
+            SFX.pop();
+            allRanksOpen = true;
+            $('allRanksModal').classList.remove('hidden');
+            renderAllRanksModal();
+          });
+        } else {
+          el.podiumRest.classList.add('hidden');
+        }
+      }
     }
 
     el.podiumOverlay.classList.remove('hidden');
@@ -1165,8 +1481,7 @@
       lastPodiumShown = true;
       SFX.fanfare();
       SFX.startBgm('podium');
-      const top = ranked[0];
-      SFX.announce('podium', { winner: top ? top.name : '', score: top ? top.score : 0 });
+      SFX.announce('podium', { winner: winnerName, score: winnerScore });
       confetti(3800, 180);
     }
   }
@@ -1263,17 +1578,36 @@
   });
 
   let rafRenderId = 0;
+  let renderThrottleTimer = 0;
+  let lastRenderAt = 0;
   let queuedRoom = null;
+  let lastUrgentKey = '';
+  function flushHostRender() {
+    rafRenderId = 0;
+    renderThrottleTimer = 0;
+    const r = queuedRoom;
+    queuedRoom = null;
+    if (!r) return;
+    lastRenderAt = performance.now();
+    applyRoomRender(r);
+  }
   function onRoomUpdate(room) {
     if (!room) return;
     queuedRoom = room;
-    if (rafRenderId) return;
-    rafRenderId = requestAnimationFrame(() => {
-      rafRenderId = 0;
-      const r = queuedRoom;
-      if (!r) return;
-      applyRoomRender(r);
-    });
+    // เปลี่ยนสถานะหลัก / บอส / โบนัส / โพเดียม / โหมดทีม -> เรนเดอร์ทันทีเฟรมถัดไป; อัปเดตคะแนนรัวๆ -> รวมรอบทุก ~110ms (ลื่น 60fps แม้ 125 คนส่งพร้อมกัน!)
+    const urgentKey = `${room.status}|${room.teamMode ? 1 : 0}|${room.boss ? room.boss.id + ':' + room.boss.status : ''}|${room.bonus ? room.bonus.id : ''}|${room.feverId || ''}`;
+    const urgent = urgentKey !== lastUrgentKey || initialLoad;
+    lastUrgentKey = urgentKey;
+    const elapsed = performance.now() - lastRenderAt;
+    if (urgent || elapsed >= 110) {
+      if (renderThrottleTimer) { clearTimeout(renderThrottleTimer); renderThrottleTimer = 0; }
+      if (!rafRenderId) rafRenderId = requestAnimationFrame(flushHostRender);
+    } else if (!renderThrottleTimer && !rafRenderId) {
+      renderThrottleTimer = setTimeout(() => {
+        renderThrottleTimer = 0;
+        if (!rafRenderId) rafRenderId = requestAnimationFrame(flushHostRender);
+      }, Math.max(16, 110 - elapsed));
+    }
   }
 
   // ---------------- โหมดแบ่งทีม 25 ทีม (ทีมละไม่เกิน 5 คน) ----------------
@@ -1301,9 +1635,9 @@
       const rank = tRank.indexOf(t) + 1;
       const memberHtml = (t.memberList || []).length
         ? t.memberList.map(m => `
-            <button type="button" data-team-mod-pid="${esc(m.id)}" class="px-2 py-1 rounded-[4px] bg-neutral-100 hover:bg-[#ffa602]/25 border border-neutral-200 text-xs font-bold text-[#333] inline-flex items-center gap-1 max-w-full transition">
-              <span class="truncate max-w-[110px]">${esc(safeName(m.name))}</span>
-              <span class="font-display font-black text-[11px] text-[#46178f] tabular">${m.score.toLocaleString()}</span>
+            <button type="button" data-team-mod-pid="${esc(m.id)}" class="px-2 py-1 rounded-[4px] bg-neutral-100 hover:bg-[#ffa602]/25 border border-neutral-200 text-xs font-bold text-[#333] inline-flex items-center gap-1.5 max-w-full transition">
+              ${avatarHtml(m.avatar, 18, '!rounded-[4px] !shadow-none !p-0', m.photoBlocked ? '' : m.id)}
+              <span class="truncate max-w-[125px]">${esc(safeName(m.name))}</span>
             </button>`).join('')
         : '<span class="text-[11px] font-bold text-neutral-400">ยังไม่มีสมาชิก (ว่าง 5 ที่)</span>';
       return `
@@ -1349,61 +1683,16 @@
     const quickTxt = $('hostModeQuickText');
     const on = !!(room && room.teamMode);
     if (btn && lbl) {
-      lbl.textContent = on ? 'โหมด: 25 ทีม (≤5)' : 'โหมด: เดี่ยว';
-      btn.className = `btn-3d ${on ? 'k-btn-yellow' : 'k-btn-dark'} w-full px-3 py-2 text-xs flex items-center justify-center gap-1.5 whitespace-nowrap`;
+      const btnSig = on ? '1' : '0';
+      if (btn.dataset.sig !== btnSig) {
+        btn.dataset.sig = btnSig;
+        lbl.textContent = on ? 'โหมด: 25 ทีม (≤5)' : 'โหมด: เดี่ยว';
+        btn.className = `btn-3d ${on ? 'k-btn-yellow' : 'k-btn-dark'} w-full px-3 py-2 text-xs flex items-center justify-center gap-1.5 whitespace-nowrap`;
+      }
     }
     if (quickTxt) quickTxt.textContent = on ? '25 ทีม (≤5)' : 'แข่งเดี่ยว';
-    if (!strip) return;
-    const totalMembers = Object.keys(room.players || {}).length;
-    if (!on || totalMembers === 0) {
-      strip.classList.add('hidden');
-      return;
-    }
-    strip.classList.remove('hidden');
-    const tRank = Game.teamRanking(room);
-    const activeTeams = tRank.filter(t => t.members > 0).length;
-    const maxScore = Math.max(1, tRank[0] ? tRank[0].score : 1);
-    const hasScores = tRank.some(t => t.score > 0);
-    const top4Html = tRank.slice(0, 4).map((t, idx) => {
-      const pct = hasScores ? Math.max(6, Math.round((t.score / maxScore) * 100)) : 0;
-      const isLead = idx === 0 && t.score > 0;
-      const topTxt = t.topPlayer ? `MVP: ${esc(safeName(t.topPlayer.name))}` : 'รอสมาชิกเข้าทีม';
-      return `
-        <div class="team-strip-card ${isLead ? 'team-leader' : ''} px-3 py-2.5 text-white relative overflow-hidden" style="background:linear-gradient(155deg,${t.color} 0%,${t.dark} 100%)">
-          <div class="flex items-start justify-between gap-2">
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5">
-                <span class="px-1.5 py-0.5 rounded-[4px] bg-black/30 font-display font-black text-[11px]">#${idx + 1}</span>
-                <span class="font-display font-black text-sm sm:text-base truncate">${t.shape} ${esc(t.name)}</span>
-                ${isLead ? uiIconHtml('crownMini', 14, 'text-[#fde047] shrink-0') : ''}
-              </div>
-              <div class="text-[11px] font-bold text-white/85 truncate mt-0.5">${t.members}/5 คน • ${topTxt}</div>
-            </div>
-            <div class="text-right shrink-0">
-              <div class="font-display font-black text-xl sm:text-2xl leading-none tabular">${t.score.toLocaleString()}</div>
-            </div>
-          </div>
-          <div class="w-full h-1.5 rounded-full bg-black/30 overflow-hidden mt-2">
-            <div class="h-full rounded-full bg-white/90 transition-all duration-500" style="width:${pct}%"></div>
-          </div>
-        </div>`;
-    }).join('');
-
-    strip.innerHTML = `
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2 flex-wrap">
-          <span class="px-2.5 py-1 rounded-[5px] bg-[#ffa602] text-[#1e1b2e] font-display font-black text-xs uppercase inline-flex items-center gap-1.5">
-            ${uiIconHtml('users', 13)}<span>TOP 4 ทีมนำ</span>
-          </span>
-          <span class="text-xs font-extrabold text-white/85">เล่นอยู่ ${activeTeams}/25 ทีม • ${totalMembers} คน</span>
-        </div>
-        <button id="openAllTeamsBtn" type="button" class="btn-3d k-btn-white px-3 py-1.5 text-xs inline-flex items-center gap-1.5 whitespace-nowrap">
-          ${uiIconHtml('search', 13)}<span>ดูครบ 25 ทีม (${activeTeams} ทีม)</span>
-        </button>
-      </div>
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">${top4Html}</div>`;
-
-    $('openAllTeamsBtn')?.addEventListener('click', openAllTeamsModal);
+    // คะแนนทีมรวมอยู่ในกระดานคะแนนหลัก (Scoreboard) เดียวกันแล้ว — ซ่อนแถบแยกซ้ำซ้อนเสมอ!
+    if (strip) strip.classList.add('hidden');
     if (allTeamsOpen) renderAllTeamsModal();
   }
 
@@ -1450,7 +1739,10 @@
     $('modPlayerTeamPill').innerHTML = Sync.room.teamMode && p.team ? teamBadgeHtml(p.team, true) : '';
     const ansCnt = p.answeredCount ?? Object.keys(p.answered || {}).length;
     const photStatus = p.photoBlocked ? 'ถูกซ่อนรูป' : (SQA_PHOTOS.has(p.id) || p.hasPhoto ? 'ใช้รูปตัวเอง' : 'มาสคอต');
-    $('modPlayerMeta').textContent = `${p.score.toLocaleString()} แต้ม • ${ansCnt}/${QUESTIONS.length} การ์ด • โปรไฟล์: ${photStatus}`;
+    const scoreDesc = (Sync.room.teamMode && p.team && TEAMS[p.team])
+      ? `คะแนนรวม${TEAMS[p.team].name}: ${Game.teamScore(Sync.room, p.team).toLocaleString()} แต้ม`
+      : `${p.score.toLocaleString()} แต้ม`;
+    $('modPlayerMeta').textContent = `${scoreDesc} • ${ansCnt}/${QUESTIONS.length} การ์ด • โปรไฟล์: ${photStatus}`;
 
     const hideLbl = $('modHidePhotoLabel');
     const hideBtn = $('modHidePhotoBtn');
@@ -1563,16 +1855,27 @@
       const val = btn.dataset.modScore;
       const isReset = val === 'reset';
       const delta = isReset ? 0 : Number(val);
+      const isTm = !!(Sync.room.teamMode && Sync.room.players[modTargetPid].team);
+      const tmKey = isTm ? Sync.room.players[modTargetPid].team : '';
       let upd = null;
+      let teamMates = [];
       await Sync.transact(room => {
         if (!room) return;
         upd = Game.moderateScore(room, modTargetPid, delta, isReset);
+        if (isTm && tmKey) {
+          teamMates = Object.values(room.players || {}).filter(m => m && m.team === tmKey);
+        }
         return room;
       });
-      if (upd) Sync.sendDirectPlayer(upd.id, upd);
+      if (isTm && teamMates.length) {
+        teamMates.forEach(m => Sync.sendDirectPlayer(m.id, m));
+      } else if (upd) {
+        Sync.sendDirectPlayer(upd.id, upd);
+      }
       SFX.pop();
       refreshModModal();
-      toast(isReset ? 'รีเซ็ตคะแนนเป็น 0 แล้ว' : `ปรับคะแนน ${delta > 0 ? '+' : ''}${delta} แต้มแล้ว`, 'info');
+      const targetTxt = isTm && TEAMS[tmKey] ? `คะแนน${TEAMS[tmKey].name}` : 'คะแนน';
+      toast(isReset ? `รีเซ็ต${targetTxt}เป็น 0 แล้ว` : `ปรับ${targetTxt} ${delta > 0 ? '+' : ''}${delta} แต้มแล้ว`, 'info');
     });
   });
 
@@ -1793,6 +2096,7 @@
     } else {
       podiumDismissedLocal = false;
       lastPodiumShown = false;
+      lastPodiumSig = '';
       el.podiumOverlay.classList.add('hidden');
       if (room.status === 'paused') {
         SFX.stopBgm();
@@ -2208,7 +2512,7 @@
       base.timerRemainingMs = (base.timerTotalSec || 0) * 1000;
       base.timerEpoch = (base.timerEpoch || 1) + 1;
       base.hostUpdatedAt = now;
-      base.roundId = (base.roundId || 1) + 1;
+      base.roundId = Math.max((base.roundId || 1) + 1, Math.floor(now / 1000));
       if (silent && initTeamParam !== null) {
         base.teamMode = initTeamParam !== '0';
       } else {
@@ -2217,6 +2521,10 @@
       return base;
     });
     matchRemainingMs = ((Sync.room && Sync.room.timerTotalSec) || 0) * 1000;
+    lastFeedSig = '';
+    lastMatchClockSig = '';
+    lastBossMvpSig = '';
+    lastPodiumSig = '';
     seenFeedIds.clear();
     selfiePhotoCache.clear();
     lastAvatarReqAt.clear();
@@ -2424,6 +2732,7 @@
     }));
     await Sync.connect(roomCode, onRoomUpdate, {
       isHost: true,
+      skipInitialWait: forceNew,
       onConn: onConnStatus,
       onBrokerChange: idx => {
         refreshJoinLinks(idx);
@@ -2473,9 +2782,11 @@
     if (!Sync.room) {
       await Sync.create(roomCode);
       await Sync.transact(r => {
+        const now = Date.now();
         const base = r || Sync.defaultRoom(roomCode);
         base.teamMode = resolveInitialTeamMode(true);
-        base.hostUpdatedAt = Date.now();
+        if (forceNew) base.roundId = Math.max((base.roundId || 1) + 1, Math.floor(now / 1000));
+        base.hostUpdatedAt = now;
         return base;
       });
     } else if (forceNew || Sync.room.status === 'ended') {

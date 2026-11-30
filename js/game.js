@@ -126,7 +126,7 @@ const Game = (() => {
     applyAttack(room, aid, tid, kind) {
       const a = room.players[aid], t = room.players[tid];
       if (!a || !t || aid === tid || (a.items[kind] || 0) <= 0) return null;
-      // ในโหมดแบ่งทีม 4 สี ห้ามโจมตีเพื่อนร่วมทีมเดียวกัน!
+      // ในโหมดแบ่งทีม ห้ามโจมตีเพื่อนร่วมทีมเดียวกัน!
       if (room.teamMode && a.team && t.team && a.team === t.team) {
         return { result: 'sameTeam' };
       }
@@ -134,7 +134,12 @@ const Game = (() => {
       a.items[kind]--;
       touch(a, false);
       touch(t, false);
-      const base = { ...feedBase(a, aid), b: t.name, bi: tid, bv: t.avatar };
+      const base = {
+        ...feedBase(a, aid),
+        b: t.name, bi: tid, bv: t.avatar,
+        aTeam: room.teamMode ? (a.team || '') : '',
+        tTeam: room.teamMode ? (t.team || '') : ''
+      };
 
       // เช็คโล่ป้องกันของเป้าหมาย
       if ((t.items.shield || 0) > 0) {
@@ -144,19 +149,32 @@ const Game = (() => {
       }
 
       if (kind === 'steal') {
-        const amt = Math.min(cfg.stealAmount, t.score);
-        t.score -= amt; a.score += amt;
+        const res = (room.teamMode && t.team && TEAMS[t.team])
+          ? this.deductTeamScore(room, t.team, cfg.stealAmount, tid, false)
+          : (() => {
+              const d = Math.min(cfg.stealAmount, t.score || 0);
+              t.score = Math.max(0, (t.score || 0) - d);
+              return { deducted: d, affected: [t] };
+            })();
+        const amt = res.deducted;
+        a.score += amt;
         Sync.pushFeed(room, { type: 'steal', ...base, pts: amt });
-        return { result: 'steal', amt };
+        return { result: 'steal', amt, targetTeam: base.tTeam, affected: res.affected };
       }
       if (kind === 'zap') {
-        const amt = Math.min(cfg.zapAmount, t.score);
-        t.score -= amt;
+        const res = (room.teamMode && t.team && TEAMS[t.team])
+          ? this.deductTeamScore(room, t.team, cfg.zapAmount, tid, false)
+          : (() => {
+              const d = Math.min(cfg.zapAmount, t.score || 0);
+              t.score = Math.max(0, (t.score || 0) - d);
+              return { deducted: d, affected: [t] };
+            })();
+        const amt = res.deducted;
         a.score += cfg.zapSelfBonus;
         t.zappedAt = Math.max((t.zappedAt || 0) + 1, now);
         t.zappedBy = a.name;
         Sync.pushFeed(room, { type: 'zap', ...base, pts: amt });
-        return { result: 'zap', amt, bonus: cfg.zapSelfBonus };
+        return { result: 'zap', amt, bonus: cfg.zapSelfBonus, targetTeam: base.tTeam, affected: res.affected };
       }
       if (kind === 'blind') {
         t.blinded = true;
@@ -242,13 +260,35 @@ const Game = (() => {
 
     triggerUnderdogBoost(room) {
       const ranked = this.ranking(room);
-      if (!ranked.length) return { count: 0, targets: [] };
+      if (!ranked.length) return { count: 0, targets: [], teamCount: 0 };
       if (room.status === 'lobby' || room.status === 'paused') {
         room.status = 'playing';
         if (room.timerTotalSec > 0) room.timerRunning = true;
       }
-      const startIdx = ranked.length === 1 ? 0 : Math.floor(ranked.length / 2);
       const atkPool = ['steal', 'freeze', 'blind', 'flip', 'zap', 'selfie'];
+      if (room.teamMode) {
+        const activeTeams = this.activeTeamRanking(room);
+        if (!activeTeams.length) return { count: 0, targets: [], teamCount: 0 };
+        const startIdx = activeTeams.length === 1 ? 0 : Math.floor(activeTeams.length / 2);
+        const underdogTeams = activeTeams.slice(startIdx);
+        const targets = [];
+        underdogTeams.forEach(t => {
+          const members = t.memberList || [];
+          if (!members.length) return;
+          // เพิ่ม +150 คะแนนทีม 1 ครั้งต่อทีม (เท่าเทียมทุกทีมไม่ว่าจะมี 1 หรือ 5 คน!) + แจกไอเทมทุกคนในทีม
+          members[0].score += 150;
+          members.forEach(p => {
+            const it = atkPool[rand(atkPool.length)];
+            p.items[it] = (p.items[it] || 0) + 1;
+            touch(p, false);
+            targets.push(p);
+          });
+        });
+        room.hostUpdatedAt = Date.now();
+        Sync.pushFeed(room, { type: 'underdog', count: underdogTeams.length, teamMode: true });
+        return { count: targets.length, teamCount: underdogTeams.length, targets };
+      }
+      const startIdx = ranked.length === 1 ? 0 : Math.floor(ranked.length / 2);
       const targets = ranked.slice(startIdx);
       targets.forEach(p => {
         p.score += 150;
@@ -257,8 +297,8 @@ const Game = (() => {
         touch(p, false);
       });
       room.hostUpdatedAt = Date.now();
-      Sync.pushFeed(room, { type: 'underdog', count: targets.length });
-      return { count: targets.length, targets };
+      Sync.pushFeed(room, { type: 'underdog', count: targets.length, teamMode: false });
+      return { count: targets.length, teamCount: 0, targets };
     },
 
     triggerFreezeTop(room) {
@@ -268,7 +308,15 @@ const Game = (() => {
         room.status = 'playing';
         if (room.timerTotalSec > 0) room.timerRunning = true;
       }
-      const top = ranked.slice(0, Math.min(3, ranked.length));
+      let top = [];
+      if (room.teamMode) {
+        const topTeams = this.activeTeamRanking(room).slice(0, 3);
+        topTeams.forEach(t => {
+          const pick = (t.memberList || [])[0];
+          if (pick) top.push(pick);
+        });
+      }
+      if (!top.length) top = ranked.slice(0, Math.min(3, ranked.length));
       let frozenCount = 0;
       let blockedCount = 0;
       top.forEach(p => {
@@ -285,7 +333,7 @@ const Game = (() => {
         }
       });
       room.hostUpdatedAt = Date.now();
-      Sync.pushFeed(room, { type: 'freezeTop', count: frozenCount });
+      Sync.pushFeed(room, { type: 'freezeTop', count: frozenCount, teamMode: !!room.teamMode });
       return { total: top.length, frozenCount, blockedCount, affected: top };
     },
 
@@ -439,15 +487,41 @@ const Game = (() => {
 
       const coopReward = Number(b.coopReward) || 300;
       const mvpBonus = [200, 100, 50];
-      sorted.forEach((entry, idx) => {
-        const p = room.players[entry.id];
-        if (!p) return;
-        const extra = idx < mvpBonus.length ? mvpBonus[idx] : 0;
-        p.score += coopReward + extra;
-        const gift = ITEM_KEYS[rand(ITEM_KEYS.length)];
-        p.items[gift] = (p.items[gift] || 0) + 1;
-        touch(p, false);
-      });
+      if (room.teamMode) {
+        // โหมดทีม: คะแนนทีมรวมกัน — ให้โบนัส +coopReward ต่อ "ทีม" (ไม่เบิ้ลตามจำนวนคน) + MVP ตามดาเมจรวมของทีม + ไอเทมทุกคนที่ร่วมสู้!
+        const byTeam = {};
+        const noTeamEntries = [];
+        sorted.forEach(entry => {
+          const p = room.players[entry.id];
+          if (!p) return;
+          const gift = ITEM_KEYS[rand(ITEM_KEYS.length)];
+          p.items[gift] = (p.items[gift] || 0) + 1;
+          touch(p, false);
+          if (p.team && TEAMS[p.team]) {
+            if (!byTeam[p.team]) byTeam[p.team] = { key: p.team, dmg: 0, leadPlayer: p };
+            byTeam[p.team].dmg += Number(entry.dmg || 0);
+          } else {
+            noTeamEntries.push(p);
+          }
+        });
+        const rankedTeams = Object.values(byTeam).sort((x, y) => y.dmg - x.dmg);
+        rankedTeams.forEach((tEntry, idx) => {
+          const extra = idx < mvpBonus.length ? mvpBonus[idx] : 0;
+          tEntry.leadPlayer.score += coopReward + extra;
+          touch(tEntry.leadPlayer, false);
+        });
+        noTeamEntries.forEach(p => { p.score += coopReward; touch(p, false); });
+      } else {
+        sorted.forEach((entry, idx) => {
+          const p = room.players[entry.id];
+          if (!p) return;
+          const extra = idx < mvpBonus.length ? mvpBonus[idx] : 0;
+          p.score += coopReward + extra;
+          const gift = ITEM_KEYS[rand(ITEM_KEYS.length)];
+          p.items[gift] = (p.items[gift] || 0) + 1;
+          touch(p, false);
+        });
+      }
       room.hostUpdatedAt = Math.max((room.hostUpdatedAt || 0) + 1, Date.now());
       const top = sorted[0];
       Sync.pushFeed(room, {
@@ -470,12 +544,30 @@ const Game = (() => {
       const sorted = Object.values(b.dmgByPlayer || {}).sort((a, b2) => b2.dmg - a.dmg);
       b.topDmg = sorted.slice(0, 5).map(d => ({ id: d.id, name: d.name, avatar: d.avatar, dmg: d.dmg, hits: d.hits }));
       b.contributorsCount = sorted.length;
-      sorted.forEach(entry => {
-        const p = room.players[entry.id];
-        if (!p) return;
-        p.score += 50;
-        touch(p, false);
-      });
+      if (room.teamMode) {
+        const creditedTeams = new Set();
+        sorted.forEach(entry => {
+          const p = room.players[entry.id];
+          if (!p) return;
+          if (p.team && TEAMS[p.team]) {
+            if (!creditedTeams.has(p.team)) {
+              creditedTeams.add(p.team);
+              p.score += 50;
+              touch(p, false);
+            }
+          } else {
+            p.score += 50;
+            touch(p, false);
+          }
+        });
+      } else {
+        sorted.forEach(entry => {
+          const p = room.players[entry.id];
+          if (!p) return;
+          p.score += 50;
+          touch(p, false);
+        });
+      }
       room.hostUpdatedAt = Math.max((room.hostUpdatedAt || 0) + 1, Date.now());
       Sync.pushFeed(room, { type: 'bossFail', bossKey: b.key, count: sorted.length });
       return true;
@@ -575,17 +667,59 @@ const Game = (() => {
       if (!room || !room.boss || room.boss.id !== bossId || room.boss.status !== 'active') return null;
       const me = room.players[pid];
       if (!me) return null;
-      const loss = Math.min(25, me.score || 0);
-      me.score = Math.max(0, (me.score || 0) - loss);
-      touch(me, false);
+      let loss = 0;
+      if (room.teamMode && me.team && TEAMS[me.team]) {
+        const res = this.deductTeamScore(room, me.team, 25, pid, false);
+        loss = res.deducted;
+      } else {
+        loss = Math.min(25, me.score || 0);
+        me.score = Math.max(0, (me.score || 0) - loss);
+        touch(me, false);
+      }
       if (loss > 0) {
         Sync.pushFeed(room, { type: 'bossCounter', ...feedBase(me, pid), bossKey: room.boss.key, pts: loss });
       }
-      return { loss, scoreLeft: me.score };
+      return { loss, scoreLeft: room.teamMode && me.team ? this.teamScore(room, me.team) : me.score };
     },
 
-    /* ---------------- โหมดแบ่งทีม 25 ทีม (ทีมละไม่เกิน 5 คน = สูงสุด 125 คน) ---------------- */
+    /* ---------------- โหมดแบ่งทีม 25 ทีม (ทีมละไม่เกิน 5 คน = สูงสุด 125 คน • คะแนนรวมทีมเดียวกัน!) ---------------- */
     MAX_TEAM_SIZE: (typeof TEAM_MAX_MEMBERS !== 'undefined' ? TEAM_MAX_MEMBERS : 5),
+
+    teamScore(room, teamKey) {
+      if (!room || !teamKey || !TEAMS[teamKey]) return 0;
+      let total = 0;
+      for (const p of Object.values(room.players || {})) {
+        if (p && p.team === teamKey) total += Number(p.score || 0);
+      }
+      return total;
+    },
+
+    deductTeamScore(room, teamKey, amount, preferredPid = '', isHostAuthority = false) {
+      const want = Math.max(0, Math.round(Number(amount) || 0));
+      if (!room || want <= 0 || !teamKey || !TEAMS[teamKey]) return { deducted: 0, affected: [] };
+      const members = Object.values(room.players || {})
+        .filter(p => p && p.team === teamKey && (p.score || 0) > 0)
+        .sort((a, b) => {
+          if (preferredPid && a.id === preferredPid) return -1;
+          if (preferredPid && b.id === preferredPid) return 1;
+          return (b.score || 0) - (a.score || 0);
+        });
+      let rem = want;
+      let deducted = 0;
+      const affected = [];
+      for (const m of members) {
+        if (rem <= 0) break;
+        const take = Math.min(rem, Number(m.score || 0));
+        if (take > 0) {
+          m.score = Math.max(0, Number(m.score || 0) - take);
+          touch(m, isHostAuthority);
+          rem -= take;
+          deducted += take;
+          affected.push(m);
+        }
+      }
+      return { deducted, affected };
+    },
 
     teamCounts(room, excludePid = '') {
       const counts = {};
@@ -722,6 +856,10 @@ const Game = (() => {
       return list.sort((a, b) => b.score - a.score || b.members - a.members || a.num - b.num);
     },
 
+    activeTeamRanking(room) {
+      return this.teamRanking(room).filter(t => t.members > 0);
+    },
+
     /* ---------------- ปุ่มคุมห้องสำหรับครู (Teacher Moderation) ---------------- */
     moderateHidePhoto(room, pid, blocked = true) {
       const p = room && room.players && room.players[pid];
@@ -746,7 +884,25 @@ const Game = (() => {
     moderateScore(room, pid, delta, reset = false) {
       const p = room && room.players && room.players[pid];
       if (!p) return null;
-      p.score = reset ? 0 : Math.max(0, Number(p.score || 0) + Number(delta || 0));
+      const d = Number(delta || 0);
+      if (room.teamMode && p.team && TEAMS[p.team]) {
+        if (reset) {
+          for (const m of Object.values(room.players || {})) {
+            if (m && m.team === p.team) {
+              m.score = 0;
+              touch(m, true);
+            }
+          }
+        } else if (d < 0) {
+          this.deductTeamScore(room, p.team, -d, pid, true);
+        } else {
+          p.score = Math.max(0, Number(p.score || 0) + d);
+          touch(p, true);
+        }
+        room.hostUpdatedAt = Math.max((room.hostUpdatedAt || 0) + 1, Date.now());
+        return p;
+      }
+      p.score = reset ? 0 : Math.max(0, Number(p.score || 0) + d);
       touch(p, true);
       room.hostUpdatedAt = Math.max((room.hostUpdatedAt || 0) + 1, Date.now());
       return p;

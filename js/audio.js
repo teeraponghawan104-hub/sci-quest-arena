@@ -117,7 +117,13 @@ const SFX = (() => {
         bgmGain = ctx.createGain();
         bgmGain.connect(ctx.destination);
         applyGains();
-        preloadAllSfx();
+        // โหลดล่วงหน้าเฉพาะเสียงปุ่มจิ๋ว 2 ไฟล์ตอนเครื่องว่าง (ไม่ยิง 25 ไฟล์พร้อมกันให้เน็ตโรงเรียนอืด!)
+        const warmTiny = () => {
+          loadBuffer('audio/sfx/click.mp3');
+          loadBuffer('audio/sfx/pop.mp3');
+        };
+        if (typeof requestIdleCallback === 'function') requestIdleCallback(warmTiny, { timeout: 2500 });
+        else setTimeout(warmTiny, 1200);
       }
       if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     } catch (e) { return null; }
@@ -130,18 +136,12 @@ const SFX = (() => {
     const c = ac();
     if (!c || typeof fetch === 'undefined') return null;
     const p = fetch(url)
-      .then(r => r.arrayBuffer())
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
       .then(ab => c.decodeAudioData(ab))
-      .then(buf => { sfxBuffers.set(url, buf); return buf; })
-      .catch(() => null);
+      .then(buf => { sfxBuffers.set(url, buf); sfxLoading.delete(url); return buf; })
+      .catch(() => { sfxLoading.delete(url); return null; });
     sfxLoading.set(url, p);
     return p;
-  }
-
-  function preloadAllSfx() {
-    if (typeof fetch === 'undefined') return;
-    SFX_LIST.forEach(name => loadBuffer(`audio/sfx/${name}.mp3`));
-    [bgmTrackId, 'bgm_bonus', 'bgm_podium'].forEach(name => loadBuffer(`audio/sfx/${name}.mp3`));
   }
 
   function playSfx(name, vol = 0.85, rate = 1.0) {
@@ -210,6 +210,8 @@ const SFX = (() => {
     const track = resolveTrackFile(mode);
     const isPlayingNow = !!(bgmSource || (bgmAudioEl && !bgmAudioEl.paused));
     if (bgmMode === mode && bgmPlayingFile === track && isPlayingNow) return;
+    // กันลูปยิง new Audio() ซ้ำทุก Room Update เมื่อเบราว์เซอร์บล็อก Autoplay ก่อนผู้ใช้แตะหน้าจอ!
+    if (autoplayBlocked && !fromGesture && bgmMode === mode) return;
     bgmMode = mode;
     stopBgmNode();
     if (mode === 'none' || !bgmOn || muted || volume <= 0 || bgmVolume <= 0) {
@@ -247,7 +249,13 @@ const SFX = (() => {
       }
     }
 
-    // โหมดเข้าหน้าเว็บครั้งแรก -> ลองเล่นทันทีผ่าน HTML5 Audio (เล่นเลยทันทีหากเบราว์เซอร์อนุญาต!)
+    // โหมดเข้าหน้าเว็บก่อนแตะจอ -> ไม่บังคับโหลด MP3 181KB รอบแรกให้เปลืองแบนด์วิดท์ (แสดงปุ่มแตะเปิดเพลงแล้วเล่นทันทีเมื่อแตะหน้าจอ!)
+    if (!fromGesture && !(ctx && ctx.state === 'running')) {
+      showUnlockHint();
+      return;
+    }
+
+    // กรณีปลดล็อกแล้วแต่ WebAudio ไม่พร้อม -> ใช้ HTML5 Audio สำรอง
     if (typeof Audio !== 'undefined') {
       try {
         const a = new Audio(url);
@@ -341,7 +349,16 @@ const SFX = (() => {
       let audio = voCache.get(filename);
       if (!audio) {
         audio = new Audio(`audio/vo/${filename}`);
+        audio.preload = 'auto';
         voCache.set(filename, audio);
+        while (voCache.size > 16) {
+          const oldestKey = voCache.keys().next().value;
+          const oldEl = voCache.get(oldestKey);
+          if (oldEl && oldEl !== currentVo) {
+            try { oldEl.pause(); oldEl.src = ''; } catch (e) {}
+          }
+          voCache.delete(oldestKey);
+        }
       }
       audio.currentTime = 0;
       audio.volume = voElVol();

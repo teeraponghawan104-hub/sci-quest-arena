@@ -6,11 +6,9 @@
   <title>Host — Sci-Quest! (Kahoot Mode)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700;800&family=Montserrat:ital,wght@0,700;0,800;0,900;1,900&display=swap" rel="stylesheet" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-  <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700;800&family=Montserrat:ital,wght@0,700;0,800;0,900;1,900&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700;800&family=Montserrat:ital,wght@0,700;0,800;0,900;1,900&display=swap" rel="stylesheet" /></noscript>
+  <link rel="stylesheet" href="css/tailwind.min.css" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body class="bg-arena min-h-screen relative overflow-x-hidden">
@@ -24,7 +22,7 @@
       <div class="flex flex-wrap sm:flex-nowrap items-stretch gap-2.5 flex-1 min-w-0">
         <!-- ปุ่มกลับหน้าแรก -->
         <a href="index.html" class="btn-3d k-btn-dark px-3.5 flex items-center justify-center shrink-0" title="กลับหน้าแรก">
-          <i data-lucide="arrow-left" class="w-6 h-6"></i>
+          <span data-art-ui="arrowLeft" data-art-size="22" class="sqa-ico"></span>
         </a>
 
         <!-- กล่องซ้าย: Join at -->
@@ -150,7 +148,7 @@
                 <span>ห้องใหม่</span>
               </button>
               <button id="resetBtn" class="btn-3d k-btn-red px-2.5 py-2 text-xs flex items-center justify-center gap-1 whitespace-nowrap" title="ล้างข้อมูลผู้เล่นและคะแนนในห้องนี้">
-                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                <span data-art-ui="rotateCcw" data-art-size="14" class="sqa-ico"></span>
                 <span>ล้างห้อง</span>
               </button>
             </div>
@@ -180,7 +178,7 @@
       <!-- ปุ่มควบคุมหลักของครู 5 ปุ่ม -->
       <div class="flex flex-wrap min-[1720px]:flex-nowrap items-center gap-2">
         <button id="playPauseBtn" class="btn-3d k-btn-green px-4 py-2.5 text-xs sm:text-sm flex items-center gap-1.5 whitespace-nowrap shrink-0">
-          <i data-lucide="play" class="w-5 h-5"></i>
+          <span data-art-ui="play" data-art-size="17" class="sqa-ico"></span>
           <span>เริ่มเกม!</span>
         </button>
 
@@ -348,14 +346,19 @@
       <!-- Kahoot! Scoreboard (8 cols) -->
       <section class="lg:col-span-8 k-panel p-4 sm:p-5 flex flex-col min-h-0">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-2.5 border-b-2 border-white/15">
-          <div class="flex items-center gap-2.5">
+          <div class="flex items-center gap-2.5 flex-wrap">
             <span class="w-8 h-8 rounded-[6px] bg-[#ffa602] text-[#1e1b2e] grid place-items-center shadow-[0_3px_0_#9c7200]">
               <span data-art-ui="trophyMini" data-art-size="18" class="sqa-ico"></span>
             </span>
-            <h2 class="font-display text-xl sm:text-2xl xl:text-3xl font-black tracking-wide">Scoreboard (กระดานคะแนนสด)</h2>
+            <h2 id="scoreboardTitle" class="font-display text-xl sm:text-2xl xl:text-3xl font-black tracking-wide">Scoreboard ทีม (คะแนนรวมทีม)</h2>
+            <span id="scoreboardTeamMeta" class="hidden px-2.5 py-0.5 rounded-[5px] bg-white/15 text-[#fde047] font-display font-extrabold text-xs whitespace-nowrap"></span>
           </div>
-          <div class="flex items-center gap-2">
-            <span class="text-xs font-bold text-white/75 hidden xl:inline">คลิกชื่อผู้เล่นเพื่อคุมห้อง / ซ่อนรูป / เตะออก</span>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="scoreboardHint" class="text-xs font-bold text-white/75 hidden xl:inline">คลิกชื่อสมาชิกเพื่อคุมห้อง / ย้ายทีม / ปรับคะแนนทีม</span>
+            <button id="scoreboardAllTeamsBtn" type="button" class="hidden btn-3d k-btn-yellow px-3 py-1.5 text-xs inline-flex items-center gap-1.5 whitespace-nowrap" title="ดูอันดับและสมาชิกครบทั้ง 25 ทีม">
+              <span data-art-ui="users" data-art-size="14" class="sqa-ico"></span>
+              <span>ดูครบ 25 ทีม</span>
+            </button>
             <button id="topDebriefBtn" type="button" class="btn-3d k-btn-white px-3 py-1.5 text-xs inline-flex items-center gap-1.5 whitespace-nowrap" title="ดูสรุปประเด็นที่นักเรียนตอบพลาดบ่อย (Teacher Debrief)">
               <span data-art-ui="target" data-art-size="14" class="sqa-ico text-[#46178f]"></span>
               <span>สรุปการตอบ</span>
@@ -783,6 +786,8 @@
     </div>
   </div>
 
+  <script src="vendor/qrcode.min.js"></script>
+  <script src="vendor/mqtt.min.js"></script>
   <script src="js/config.js"></script>
   <script src="js/art.js"></script>
   <script src="js/ui.js"></script>

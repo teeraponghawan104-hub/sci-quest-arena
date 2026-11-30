@@ -13,7 +13,8 @@ window.SQA_CONFIG = {
   cloud: {
     brokers: [
       'wss://broker.emqx.io:8084/mqtt',
-      'wss://broker.hivemq.com:8884/mqtt'
+      'wss://broker.hivemq.com:8884/mqtt',
+      'wss://test.mosquitto.org:8081/mqtt'
     ],
     topicPrefix: 'sciquest_arena_v2'
   },

@@ -936,7 +936,10 @@ const SQA_ART = (() => {
     qr: `<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM19 14v3M14 19h7"/>`,
     gift: `<rect x="3" y="10" width="18" height="11" rx="2"/><rect x="2" y="6" width="20" height="4" rx="1"/><line x1="12" y1="6" x2="12" y2="21"/><path d="M12 6H8.5a2.5 2.5 0 1 1 0-5C11 1 12 6 12 6zM12 6h3.5a2.5 2.5 0 1 0 0-5C13 1 12 6 12 6z"/>`,
     crownMini: `<path d="M3 18L5 8l5 5 2-7 2 7 5-5 2 10H3z" fill="currentColor"/>`,
-    trophyMini: `<path d="M6 4h12v5a6 6 0 0 1-12 0V4z" fill="currentColor"/><path d="M6 6H3v2a3 3 0 0 0 3 3M18 6h3v2a3 3 0 0 1-3 3M12 15v4M8 21h8"/>`
+    trophyMini: `<path d="M6 4h12v5a6 6 0 0 1-12 0V4z" fill="currentColor"/><path d="M6 6H3v2a3 3 0 0 0 3 3M18 6h3v2a3 3 0 0 1-3 3M12 15v4M8 21h8"/>`,
+    arrowLeft: `<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>`,
+    printer: `<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>`,
+    rotateCcw: `<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/>`
   };
 
   /* Stylized Smoke Cloud puffs (6 distinct palette variants for blind overlay) */
